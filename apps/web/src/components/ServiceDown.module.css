@@ -1,0 +1,94 @@
+.panel {
+  max-width: 44rem;
+  margin: var(--s-7) auto;
+  padding: var(--s-6);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* A thin rule rather than a red panel. The service being off during local
+   development is ordinary, and a page screaming about it teaches the reader
+   to ignore the next warning. */
+.rule {
+  width: 2.5rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--sev-medium);
+  margin-bottom: var(--s-4);
+}
+
+.ruleError {
+  background: var(--sev-high);
+}
+
+.title {
+  font-size: var(--text-lg);
+  margin-bottom: var(--s-3);
+}
+
+.message {
+  color: var(--ink-muted);
+  max-width: var(--measure);
+  margin-bottom: var(--s-5);
+}
+
+.section {
+  margin-top: var(--s-5);
+}
+
+.sectionTitle {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  margin-bottom: var(--s-2);
+}
+
+.command {
+  display: block;
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.command::before {
+  content: '$ ';
+  color: var(--ink-faint);
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s-2) var(--s-4);
+  font-size: var(--text-sm);
+  margin: 0;
+}
+
+.detail dt {
+  color: var(--ink-faint);
+}
+
+.detail dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+  flex-wrap: wrap;
+}

@@ -1,0 +1,26 @@
+/* The queue owns the viewport: header on top, working surface filling the
+   rest. Nothing on this route scrolls the document itself. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* When the queue cannot load, the route falls back to an ordinary document
+   layout — a full-height flex shell around an error panel looks broken. */
+.fallback {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--s-5);
+}
+
+.fallbackInner {
+  max-width: var(--container);
+  margin: 0 auto;
+}

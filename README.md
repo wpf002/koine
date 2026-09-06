@@ -1,0 +1,176 @@
+# Koine
+
+Open tooling for Bible translation into languages that don't have one yet. Two products, one repo: **Winnow** decides which verses a scarce reviewer should read first, and **Ford** decides which existing translation to adapt from and which words to collect first.
+
+## Status
+
+v0.1, pre-alpha. Both engines are implemented and tested; the APIs and dashboard are built but have not been exercised against a live database. See [What is and isn't verified](#what-is-and-isnt-verified).
+
+## Why
+
+As of mid-2026 there are [535 languages](https://www.wycliffe.org/progress) where Bible translation has not started, down from 541 at the end of 2025. That pace is not a drafting-speed problem. Two things actually gate it.
+
+**Checking, not drafting.** Wycliffe's own [reassessment of consultancy](https://wycliffe.net/2025/04/20/rethinking-bible-translation-consultancy/) says drafts "sit for months or even years in a long queue waiting to be accuracy-checked," because projects depend on a single consultant and consultants take many years to certify. Their proposed fix is to distribute checking to experienced translators and community leaders. Those reviewers need software that carries what a consultant carries in their head. **Winnow** is that: it does not judge a translation, it ranks what to look at, so a reviewer can work top-down and stop when their hours run out having seen the worst of it.
+
+**Parallel data, not grammar.** A [2024 study](https://arxiv.org/html/2409.19151v2) tested whether LLMs can learn a language from a grammar book. They can't. All the gain came from the parallel sentences and wordlists inside the book; full grammatical description scored *worse* than the parallel examples alone, by up to 7 CHRF++. Performance tracked vocabulary coverage from parallel data and nothing else. So the remaining languages are hard because they have no parallel text, and the two moves that work are adapting from a related language and collecting the right words first. **Ford** does both: it ranks candidate donor languages with a visible breakdown, and it plans elicitation as a coverage problem.
+
+Neither product needs the target language to have any digital text, which is the constraint that makes these languages hard in the first place.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Language | TypeScript (strict) |
+| Package manager | pnpm |
+| Monorepo | Turborepo |
+| Web | Next.js 16 (App Router), React 19 |
+| API | Fastify 5 |
+| ORM | Prisma 7 + `@prisma/adapter-pg` |
+| Database | Postgres 16 |
+| ML service | Python 3.11 + FastAPI |
+| Hosting | Railway |
+
+## Local setup
+
+```bash
+git clone git@github.com:wpf002/koine.git
+cd koine
+pnpm install
+cp .env.example .env          # then point DATABASE_URL at your Postgres
+pnpm db:generate              # generate the Prisma client (needs network)
+pnpm db:migrate               # create the schema
+pnpm db:seed                  # load the demo dataset
+pnpm dev                      # web :3000, winnow-api :3001, ford-api :3002
+```
+
+The ML service is optional and runs separately. Winnow degrades to deterministic checks without it.
+
+```bash
+cd apps/ml
+pip install -r requirements.txt
+uvicorn koine_ml.main:app --reload --port 8000
+```
+
+To rebuild the whole tree from scratch, `./bootstrap.sh` is idempotent and regenerates every config file.
+
+### Try it
+
+After seeding, the demo project is 61 verses of a constructed Malay-like register with nine deliberately planted defects.
+
+```bash
+curl -X POST localhost:3001/v1/projects/<id>/runs
+curl "localhost:3001/v1/projects/<id>/queue?limit=10"
+curl localhost:3002/v1/languages/kvr/donors
+```
+
+Or open http://localhost:3000/winnow and work the queue with `j`/`k`/`a`/`d`.
+
+## Environment variables
+
+| Name | Required | Where to get it |
+|---|---|---|
+| `DATABASE_URL` | yes | Local Postgres, or the Railway Postgres plugin |
+| `WINNOW_PORT` | no | Defaults to 3001 |
+| `WINNOW_HOST` | no | Defaults to 0.0.0.0 |
+| `FORD_PORT` | no | Defaults to 3002 |
+| `FORD_HOST` | no | Defaults to 0.0.0.0 |
+| `ML_SERVICE_URL` | no | Defaults to http://localhost:8000. Unreachable is handled |
+| `ML_PORT` | no | Defaults to 8000 |
+| `KOINE_EMBEDDING_MODEL` | no | `hashing-fallback` (default, no download) or a sentence-transformers model id such as `sentence-transformers/LaBSE` |
+| `NEXT_PUBLIC_WINNOW_API_URL` | no | Inlined at build time, so changing it needs a rebuild |
+| `NEXT_PUBLIC_FORD_API_URL` | no | Same |
+| `WEB_ORIGIN` | no | CORS origin, defaults to http://localhost:3000 |
+| `LOG_LEVEL` | no | `debug` turns on Prisma query logging |
+| `KOINE_DATA_DIR` | no | Where the eBible corpus caches. Gitignored |
+
+## Project structure
+
+```
+apps/web              Next.js dashboard for both products
+apps/winnow-api       Fastify service: runs, review queue, findings
+apps/ford-api         Fastify service: languages, donors, elicitation
+apps/ml               Python FastAPI: embeddings, alignment, quality estimation
+packages/types        Shared contracts and zod schemas. No Prisma, no I/O
+packages/usfm         USFM parsing, verse refs, tokenization, script detection
+packages/corpus       eBible corpus loader and concept frequency indexing
+packages/winnow-core  The checks and the ranking. Pure functions
+packages/ford-core    Donor scoring, sound-class comparison, elicitation planner
+packages/db           Prisma schema, client singleton, seed and fixtures
+packages/config       Shared tsconfig
+```
+
+Both product engines are pure functions over plain types. They import no database and no HTTP, which is why they can be tested against fixtures and why either product could be extracted from this repo without untangling the other. `Language` is the only table the two share.
+
+## How Winnow ranks
+
+Seven checks run over a project. Six are deterministic and need no model:
+
+| Check | What it catches |
+|---|---|
+| `TERM_INCONSISTENCY` | Source uses a key term, draft uses none of the approved renderings |
+| `TERM_REJECTED` | Draft uses a rendering the team explicitly rejected |
+| `STRUCTURAL_OMISSION` / `_ADDITION` | Draft-to-source token ratio far from the project's own median |
+| `UNTRANSLATED` | Draft is still the source text |
+| `ENCODING` | Mojibake, control characters, unexpected script mixing |
+| `PARALLEL_PASSAGE_MISMATCH` | Source repeats itself, draft doesn't |
+| `SEMANTIC_DRIFT` | Back-translation diverges from the source (needs the ML service) |
+
+Two decisions matter more than the check list:
+
+**Scores are calibrated, not categorical.** Each check returns a claim about how likely this is to be a real problem. A missing key term scores higher when the same term is rendered consistently everywhere else, and lower when the term is inconsistent throughout, because that usually means the term list is wrong rather than the draft.
+
+**Corroboration lifts a verse.** `prioritize()` treats checks as independent evidence and combines them, so two mediocre signals on one verse outrank one mediocre signal alone. Queue position is `0.7 × check score + 0.3 × combined verse confidence`.
+
+The structural check uses median and MAD rather than mean and standard deviation, because genealogies and repeated formulae are genuine outliers that would widen a mean-based threshold enough to hide real omissions.
+
+`GET /v1/projects/:id/stats` reports `versesToReview80`: how many findings a reviewer must read to cover 80% of total finding weight. That number is the product's actual claim.
+
+## How Ford scores
+
+Donor suitability is a weighted blend of tree proximity, lexical similarity, script match, scripture availability, and geographic proximity, with two rules that override the arithmetic:
+
+- **No scripture, no donor.** A donor with nothing to adapt from scores zero however closely related it is.
+- **Confidence scales with evidence.** Lexical comparison over fewer than 20 shared wordlist concepts is shrunk toward a 0.6 ceiling. Without this, a language in the same subgroup with one wordlist entry scores 0.997, indistinguishable from one verified across a full wordlist. Genealogy is a prior, not a measurement. The shrink is multiplicative rather than a hard cap so that ranking survives even when confidence is low.
+
+Lexical comparison maps orthography to broad articulatory sound classes before computing edit distance, so `p`/`b` counts as a routine correspondence and `p`/`k` does not. The cognate rate it reports is the same quantity a lexicostatistic wordlist comparison gives, so a linguist can check it against their own numbers.
+
+Every ranking carries a `rationale` sentence and an `evidenceCount`. The number is meant to be argued with.
+
+## Deploy
+
+Four services plus one Postgres in a single Railway project. Service names, build commands, and the `DATABASE_URL` variable-reference wiring are in [RAILWAY.md](./RAILWAY.md). Run `pnpm db:deploy` before the API services start; never `migrate dev` against production.
+
+## What is and isn't verified
+
+Being straight about this, because a scaffold that claims to be shipped is worse than one that admits what it is.
+
+Verified:
+
+- `pnpm install` from a clean clone
+- `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
+- 126 TypeScript tests and 34 Python tests pass
+- `apps/web` builds with `next build` and renders every route with both APIs down
+- The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
+- `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16: 9 tables, 16 indexes, 10 foreign keys
+- Both engines run against the seed fixtures loaded into that Postgres and read back out: all 9 planted defects detected, zero false positives, and donor rankings that put Malay and Indonesian at the top for Minangkabau and Swahili and Amharic at the bottom
+
+Not verified:
+
+- `prisma generate` and `prisma migrate` have never run. The sandbox this was built in blocks Prisma's engine host, so the generated client does not exist and anything importing it does not typecheck yet. Run `pnpm db:generate` first.
+- Consequently both Fastify APIs are typecheck-verified against a stand-in client, not run. Their Prisma `select` shapes and enum usage are unconfirmed against the real generated types.
+- `apps/ml`'s `fetchTranslation` has never made a live request to eBible.
+
+## Conventions
+
+- Business logic lives in `packages/*-core` as pure functions. Route handlers validate, query, call a core function, and serialize. If a route grows an `if`, it belongs in a core package.
+- Shared contracts live in `packages/types`. Define response types locally in an app only when the wire shape is genuinely wider than the shared type.
+- Comments explain why, not what. A comment restating the line below it is noise; a comment explaining why the threshold is 2.5 is not.
+- The two products share `Language` and nothing else. Resist adding a second shared table without a reason you would write down.
+- Scores are the product. Changing a weight or a threshold changes what a reviewer sees first, so change them with a test that says what the new behavior is.
+- No `localStorage` or `sessionStorage` in the web app.
+
+## License
+
+MIT. See [LICENSE](./LICENSE).
+
+Built on public work: the [eBible corpus](https://github.com/BibleNLP/ebible-corpus), [Wycliffe's translation statistics](https://www.wycliffe.org/progress), and [Greek Room](https://greekroom.org/), which already does spell checking and word alignment for this domain and is worth using alongside this.

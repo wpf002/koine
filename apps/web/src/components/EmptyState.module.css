@@ -1,0 +1,27 @@
+.empty {
+  padding: var(--s-7) var(--s-5);
+  text-align: center;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.compact {
+  padding: var(--s-5) var(--s-4);
+}
+
+.title {
+  font-size: var(--text-md);
+  margin-bottom: var(--s-2);
+}
+
+.body {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  max-width: 40ch;
+  margin: 0 auto;
+}
+
+.action {
+  margin-top: var(--s-4);
+}

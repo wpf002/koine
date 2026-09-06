@@ -1,0 +1,64 @@
+.wrap {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: var(--s-9) var(--s-5);
+}
+
+.panel {
+  max-width: 40rem;
+  padding: var(--s-6);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.rule {
+  width: 2.5rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--sev-high);
+  margin-bottom: var(--s-4);
+}
+
+.title {
+  font-size: var(--text-xl);
+  margin-bottom: var(--s-3);
+}
+
+.body {
+  color: var(--ink-muted);
+  max-width: var(--measure);
+}
+
+.digest {
+  margin-top: var(--s-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.actions {
+  display: flex;
+  gap: var(--s-3);
+  margin-top: var(--s-5);
+  flex-wrap: wrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--s-2) var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.button:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}

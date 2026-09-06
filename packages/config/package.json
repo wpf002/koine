@@ -1,0 +1,13 @@
+{
+  "name": "@koine/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["tsconfig.base.json", "tsconfig.lib.json", "tsconfig.next.json"],
+  "scripts": {
+    "lint": "echo 'no lint for config'",
+    "typecheck": "echo 'no typecheck for config'",
+    "build": "echo 'no build for config'",
+    "test": "echo 'no tests for config'"
+  }
+}

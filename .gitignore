@@ -1,0 +1,33 @@
+node_modules/
+dist/
+.next/
+.turbo/
+out/
+
+.env
+.env.local
+.env.*.local
+!.env.example
+
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Python
+apps/ml/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Prisma
+packages/db/prisma/dev.db*
+
+# Local corpus cache - large, re-downloadable
+data/ebible/
+data/cache/

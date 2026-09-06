@@ -1,0 +1,75 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+
+.inner {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: var(--s-3) var(--s-5);
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-6);
+}
+
+/* The queue is a full-viewport working surface, so its header runs edge to
+   edge instead of sitting inside the reading container. */
+.wide .inner {
+  max-width: none;
+}
+
+.brand {
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--ink);
+}
+
+.mark {
+  color: var(--accent-ink);
+}
+
+.nav {
+  display: flex;
+  gap: var(--s-4);
+  margin-left: auto;
+}
+
+.link {
+  padding: var(--s-1) 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+.active {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+@media (max-width: 40rem) {
+  .inner {
+    gap: var(--s-4);
+    padding: var(--s-3) var(--s-4);
+  }
+
+  .nav {
+    gap: var(--s-3);
+  }
+}
