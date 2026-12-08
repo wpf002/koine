@@ -14,6 +14,7 @@ import { CorpusClient } from './lib/corpus.js';
 import { registerErrorHandling } from './lib/errors.js';
 import { MlClient } from './lib/ml.js';
 import { ebibleRoutes } from './routes/ebible.js';
+import { exportRoutes } from './routes/export.js';
 import { findingRoutes } from './routes/findings.js';
 import { healthRoutes } from './routes/health.js';
 import { mapRoutes } from './routes/map.js';
@@ -71,6 +72,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   await app.register(statsRoutes);
   await app.register(mapRoutes);
   await app.register(ebibleRoutes);
+  await app.register(exportRoutes);
 
   return app;
 }

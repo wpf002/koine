@@ -152,6 +152,34 @@ describe('GET /v1/projects/:id/stats', () => {
   });
 });
 
+describe('GET /v1/projects/:id/findings.csv', () => {
+  it('downloads the latest run in queue order with verdict columns', async () => {
+    const imported = (await importProject()).json();
+    createdProjects.push(imported.id);
+
+    const empty = await app.inject({ url: `/v1/projects/${imported.id}/findings.csv` });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.body.trim().split('\r\n')).toHaveLength(1);
+
+    await app.inject({ method: 'POST', url: `/v1/projects/${imported.id}/runs`, payload: {} });
+    const response = await app.inject({ url: `/v1/projects/${imported.id}/findings.csv` });
+    expect(response.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(response.headers['content-disposition']).toBe(
+      'attachment; filename="Import-test-findings.csv"',
+    );
+    const [header, first] = response.body.split('\r\n');
+    expect(header).toBe(
+      'rank,ref,check_type,severity,score,message,status,verdict,review_note,reviewed_at',
+    );
+    expect(first).toMatch(/^1,MRK 1:3,UNTRANSLATED,/);
+  });
+
+  it('returns 404 for an unknown project', async () => {
+    const response = await app.inject({ url: '/v1/projects/missing/findings.csv' });
+    expect(response.statusCode).toBe(404);
+  });
+});
+
 describe('GET /v1/projects/:id/map', () => {
   it('returns chapter lengths and the flagged verses of the latest run', async () => {
     const imported = (await importProject()).json();

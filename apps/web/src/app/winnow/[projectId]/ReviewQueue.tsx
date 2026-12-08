@@ -425,6 +425,14 @@ export function ReviewQueue(props: ReviewQueueProps) {
           >
             Shortcuts <kbd className={styles.kbd}>?</kbd>
           </button>
+          {props.stats?.runId && (
+            <a
+              className="btn btn--quiet"
+              href={`${WINNOW.baseUrl.replace(/\/$/, '')}/v1/projects/${props.projectId}/findings.csv`}
+            >
+              Export CSV
+            </a>
+          )}
           <RunChecksButton projectId={props.projectId} hasRun={props.stats?.runId != null} />
         </div>
       </div>

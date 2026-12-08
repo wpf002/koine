@@ -125,6 +125,8 @@ A tool nobody's workflow includes is dead regardless of how good it is.
 - Paratext plugin, or Scripture Forge integration. Needs UBS registration and has real constraints around unpublished drafts.
 - Until then, the USFM import from Phase 1 is the whole on-ramp.
 
+**Status:** export built, plugin not started. Export CSV in the queue toolbar (`GET /v1/projects/:id/findings.csv`) writes the latest run in queue order with status, verdict, note and review time, so a team can work it in a spreadsheet and a judged file can come back for measurement. Cells a spreadsheet would run as formulas are prefixed with an apostrophe. A Paratext plugin needs UBS registration and was not attempted. No Paratext notes format is written, because nothing here was tested against Paratext.
+
 ---
 
 ## Known weaknesses, carried forward
