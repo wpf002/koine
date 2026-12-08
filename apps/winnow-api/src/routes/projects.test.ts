@@ -388,6 +388,53 @@ describe('PUT /v1/projects/:id/draft', () => {
   });
 });
 
+describe('PUT /v1/projects/:id/revision', () => {
+  const usfm = (lines: string[]) => ['\\id MRK', '\\c 1', ...lines].join('\n');
+  const verseNumbers = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  it('stores revised verses, and a run flags unrevised verses that keep the old word', async () => {
+    const created = (
+      await importProject({
+        name: 'Revision test',
+        sourceUsfm: usfm(verseNumbers.map((n) => `\\v ${n} The people went out ${n}.`)),
+        draftUsfm: usfm(verseNumbers.map((n) => `\\v ${n} Orang lama pergi ${n}.`)),
+      })
+    ).json();
+    createdProjects.push(created.id);
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/v1/projects/${created.id}/revision`,
+      payload: {
+        revisionUsfm: usfm([1, 2, 3, 4, 5].map((n) => `\\v ${n} Orang baru pergi ${n}.`)),
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ revisedCount: 5, revisionOnly: 0 });
+
+    const run = await app.inject({ method: 'POST', url: `/v1/projects/${created.id}/runs` });
+    expect(run.statusCode).toBe(201);
+    const swaps = await prisma.finding.findMany({
+      where: { run: { projectId: created.id }, checkType: 'REVISION_SWAP' },
+      select: { verse: { select: { ref: true } }, evidence: true },
+    });
+    expect(swaps).toHaveLength(1);
+    expect(swaps[0]?.verse.ref).toBe('MRK 1:6');
+    expect(swaps[0]?.evidence).toMatchObject({ from: 'lama', to: 'baru', rate: 1, pendingCount: 3 });
+  });
+
+  it('rejects a revision that matches no verse', async () => {
+    const created = (await importProject({ name: 'Revision mismatch' })).json();
+    createdProjects.push(created.id);
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/v1/projects/${created.id}/revision`,
+      payload: { revisionUsfm: '\\id JHN\n\\c 1\n\\v 1 Pada mulanya' },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+});
+
 describe('GET /v1/corpus/translations', () => {
   it('returns the fullest translation for each language that has one', async () => {
     const response = await app.inject({

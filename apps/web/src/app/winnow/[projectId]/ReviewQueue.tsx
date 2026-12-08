@@ -454,6 +454,7 @@ export function ReviewQueue(props: ReviewQueueProps) {
           {props.stats?.runId && (
             <VerdictImport projectId={props.projectId} onImported={applyImported} />
           )}
+          {props.stats?.runId && <DraftUpload projectId={props.projectId} kind="revision" />}
           <RunChecksButton projectId={props.projectId} hasRun={props.stats?.runId != null} />
         </div>
       </div>

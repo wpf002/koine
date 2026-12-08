@@ -226,6 +226,8 @@ model Verse {
   draft     String?
   /// Back-translation of the draft into the source language, if produced.
   backTrans String?
+  /// The team's revised text, for verses a revision has reached.
+  revision  String?
 
   project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   findings Finding[]
@@ -289,6 +291,7 @@ enum CheckType {
   UNTRANSLATED
   ENCODING
   SEMANTIC_DRIFT
+  REVISION_SWAP
 }
 
 enum Severity {

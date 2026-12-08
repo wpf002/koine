@@ -14,6 +14,7 @@
 export * from './checks.js';
 export * from './similarity.js';
 export * from './parallel-passages.js';
+export * from './revision-swaps.js';
 
 import type { Check, CheckContext, CheckFinding, CheckType } from '@koine/types';
 import { ALL_CHECKS } from './checks.js';

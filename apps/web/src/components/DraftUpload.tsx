@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * Loads a USFM draft into a project that has only its source, then runs the
- * checks so the queue fills in one step.
+ * Loads a USFM draft into a project that has only its source, or the revised
+ * books of one that has a draft, then runs the checks so the queue updates in
+ * one step.
  */
 
 import { useRouter } from 'next/navigation';
@@ -13,7 +14,24 @@ import styles from './RunChecksButton.module.css';
 
 const USFM_ACCEPT = '.usfm,.sfm,.SFM,.txt';
 
-export function DraftUpload({ projectId }: { projectId: string }) {
+const UPLOADS = {
+  draft: { path: 'draft', bodyKey: 'draftUsfm', label: 'Upload Draft', button: 'btn btn--primary' },
+  revision: {
+    path: 'revision',
+    bodyKey: 'revisionUsfm',
+    label: 'Upload Revision',
+    button: 'btn btn--quiet',
+  },
+} as const;
+
+export function DraftUpload({
+  projectId,
+  kind = 'draft',
+}: {
+  projectId: string;
+  kind?: keyof typeof UPLOADS;
+}) {
+  const upload = UPLOADS[kind];
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -22,12 +40,12 @@ export function DraftUpload({ projectId }: { projectId: string }) {
   const busy = uploading || refreshing;
   const showBusy = useDelayedFlag(busy);
 
-  async function upload(file: File) {
+  async function send(file: File) {
     setUploading(true);
     setError(null);
-    const loaded = await request(WINNOW, `/v1/projects/${projectId}/draft`, {
+    const loaded = await request(WINNOW, `/v1/projects/${projectId}/${upload.path}`, {
       method: 'PUT',
-      body: { draftUsfm: await file.text() },
+      body: { [upload.bodyKey]: await file.text() },
     });
     if (!loaded.ok) {
       setUploading(false);
@@ -43,12 +61,12 @@ export function DraftUpload({ projectId }: { projectId: string }) {
     <span className={styles.wrap}>
       <button
         type="button"
-        className="btn btn--primary"
+        className={upload.button}
         onClick={() => inputRef.current?.click()}
         disabled={busy}
         aria-busy={busy}
       >
-        {showBusy ? 'Uploading…' : 'Upload Draft'}
+        {showBusy ? 'Uploading…' : upload.label}
       </button>
       <input
         ref={inputRef}
@@ -58,7 +76,7 @@ export function DraftUpload({ projectId }: { projectId: string }) {
         tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) void upload(file);
+          if (file) void send(file);
           event.target.value = '';
         }}
       />

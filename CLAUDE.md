@@ -77,12 +77,12 @@ This repo is public and the subject matter is one where a confidently wrong numb
 ```
 pnpm dev                                        web :3000, winnow-api :3001, ford-api :3002
 pnpm typecheck                                  all packages
-pnpm test                                       201 TypeScript tests (both APIs' need DATABASE_URL)
+pnpm test                                       212 TypeScript tests (both APIs' need DATABASE_URL)
 pnpm db:generate | db:migrate | db:seed         Prisma
 pnpm db:concept-index                           Ford's concept index over eng-engwebp (network)
 pnpm --filter @koine/winnow-core measure        the measurement harness
 pnpm --filter @koine/winnow-core measure:related  English versus related source, same draft
-pnpm --filter @koine/winnow-core measure:revisions  queue against a real revision (Aruamu 2004 NT vs 2020 Bible)
+pnpm --filter @koine/winnow-core measure:revisions  queue and revision swaps against a real revision (Aruamu 2004 NT vs 2020 Bible)
 pnpm --filter @koine/ford-core build:gap-list   regenerate the language datasets
 cd apps/ml && python -m pytest tests            34 Python tests
 ```

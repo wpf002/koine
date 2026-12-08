@@ -19,6 +19,7 @@ import {
 } from '@koine/usfm';
 import type { Check, CheckContext, CheckFinding, Severity, VerseRecord } from '@koine/types';
 import { buildParallelIndex } from './parallel-passages.js';
+import { deriveRevisionSwaps, revisionTokens } from './revision-swaps.js';
 import {
   median,
   medianAbsoluteDeviation,
@@ -644,6 +645,82 @@ export const semanticDriftCheck: Check = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// Revision swaps
+// ---------------------------------------------------------------------------
+
+/**
+ * Score = floor + span x rate: the share of revised verses that took the swap
+ * is the claim about the verses that have not been revised. A swap applied
+ * everywhere scores 0.9; one applied in a fifth of verses scores 0.42.
+ */
+const SWAP_SCORE_FLOOR = 0.3;
+const SWAP_SCORE_SPAN = 0.6;
+
+/**
+ * Learns swaps from the verses that have a revision (draft against revision)
+ * and flags the unrevised verses whose draft still has the old word. One
+ * finding per swap, listing those verses and anchored on the first, for the
+ * same reason term findings are grouped: the reviewer applies one decision,
+ * so it is one queue entry, not hundreds.
+ *
+ * Measured on Aruamu with the Gospels and Acts revised: across the 44 swaps
+ * that fire on Romans to Revelation, 34.7% of flagged verses had the old word
+ * dropped by the revisers, and the flagged verses were revised 1.17x as often
+ * as length-matched ones (the existing checks reach 1.05x). The learned rate
+ * overstates the held-out rate for the strongest swaps (93% learned, 57% held
+ * out, on 28 verses), so a HIGH swap finding is less certain than it reads.
+ */
+export const revisionSwapCheck: Check = {
+  type: 'REVISION_SWAP',
+  label: 'Revision swaps',
+  requiresMl: false,
+
+  run(ctx: CheckContext): CheckFinding[] {
+    const drafted = ctx.verses.filter((verse) => verse.draft && verse.draft.trim().length > 0);
+    const swaps = deriveRevisionSwaps(
+      drafted
+        .filter((verse) => verse.revision && verse.revision.trim().length > 0)
+        .map((verse) => ({ earlier: verse.draft!, later: verse.revision! })),
+    );
+    if (swaps.length === 0) return [];
+
+    const unrevised = drafted
+      .filter((verse) => !verse.revision || verse.revision.trim().length === 0)
+      .sort((a, b) => a.ordinal - b.ordinal)
+      .map((verse) => ({ verse, tokens: new Set(revisionTokens(verse.draft!)) }));
+
+    const findings: CheckFinding[] = [];
+    for (const swap of swaps) {
+      const pending = unrevised.filter(({ tokens }) => tokens.has(swap.from)).map(({ verse }) => verse);
+      const anchor = pending[0];
+      if (!anchor) continue;
+      const score = Math.min(1, SWAP_SCORE_FLOOR + SWAP_SCORE_SPAN * swap.rate);
+      findings.push({
+        verseId: anchor.id,
+        ref: anchor.ref,
+        checkType: 'REVISION_SWAP',
+        severity: severityFromScore(score),
+        score,
+        message: `Revised verses changed "${swap.from}" to "${swap.to}" in ${Math.round(swap.rate * 100)}% of cases; ${pending.length} unrevised ${pending.length === 1 ? 'verse still has' : 'verses still have'} it.`,
+        evidence: {
+          from: swap.from,
+          to: swap.to,
+          rate: swap.rate,
+          revisedVerses: swap.revisedVerses,
+          occurrences: swap.occurrences,
+          pendingCount: pending.length,
+          verses: pending.slice(0, MAX_GROUPED_VERSES).map((verse) => ({
+            verseId: verse.id,
+            ref: verse.ref,
+          })),
+        },
+      });
+    }
+    return findings;
+  },
+};
+
 export const ALL_CHECKS: readonly Check[] = [
   termConsistencyCheck,
   rejectedTermCheck,
@@ -652,4 +729,5 @@ export const ALL_CHECKS: readonly Check[] = [
   encodingCheck,
   parallelPassageCheck,
   semanticDriftCheck,
+  revisionSwapCheck,
 ];

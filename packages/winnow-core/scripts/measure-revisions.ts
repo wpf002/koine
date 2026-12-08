@@ -16,18 +16,23 @@
  *
  * What counts as revised. The 2020 edition also respelled the language (ɨ to
  * i in many words), so most verses differ somehow. A token change counts only
- * when it is not a respelling of a token on the other side; a verse counts as
+ * when it is not a respelling of a token on the other side or two tokens
+ * written together (`14 plan` became `14plan`); a verse counts as
  * revised when at least REVISED_MIN_EDITS such tokens were added, dropped or
  * replaced. That threshold was fixed before the first run and not moved.
  *
  * The first run showed most "revised" verses came from project-wide
  * replacements: one word for "men" became a word for "men and women" in
- * about 550 verses, and the loanword "plan" was dropped from 307. Those are
+ * about 550 verses, and `ikara` became `ghaze` in 153 of 169. Those are
  * term decisions made once for the whole book, which no verse-level check
  * predicts. So two definitions are reported. "Any revision" counts them;
  * "verse-specific" ignores a token change that recurs in SYSTEMIC_MIN_VERSES
  * or more verses. The second was added after seeing the first, which is
  * stated here because it is the kind of choice that can flatter a result.
+ *
+ * Those project-wide swaps are what the revision-swap check targets. It is
+ * scored here by learning swaps from SWAP_TRAINING_BOOKS and asking, of each
+ * held-out verse it flags, whether the revisers dropped the old word there.
  *
  * What it does not show. Revisers change verses for reasons Winnow cannot
  * see (exegesis, style) and leave some real defects alone, so precision here
@@ -42,8 +47,15 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { alignTranslations, parseVref } from '@koine/corpus';
-import { foldCase, tokenize } from '@koine/usfm';
-import { runChecks } from '../src/index.js';
+import { tokenize } from '@koine/usfm';
+import type { VerseRecord } from '@koine/types';
+import {
+  deriveRevisionSwaps,
+  revisionEdits,
+  revisionSwapCheck,
+  revisionTokens,
+  runChecks,
+} from '../src/index.js';
 import { DATA_DIR, fetchCached, toVerses } from './harness.js';
 
 const SOURCE = 'eng-engwebp';
@@ -52,74 +64,19 @@ const LATER = 'msy-msy2020';
 
 /** About a phrase. Smaller counts catch punctuation-driven token splits. */
 const REVISED_MIN_EDITS = 3;
-/** Two tokens this similar are one word respelled, not a revision. */
-const RESPELLING_SIMILARITY = 0.75;
 /** A token added or dropped in this many verses is a project-wide decision. */
 const SYSTEMIC_MIN_VERSES = 10;
 const DEPTHS = [25, 50, 100];
+/**
+ * Swaps are learned from these books and scored on the rest of the New
+ * Testament, so no verse they are judged on was seen while learning them.
+ * The Gospels and Acts first is a common revision order; the split was fixed
+ * before the first run.
+ */
+const SWAP_TRAINING_BOOKS = new Set(['MAT', 'MRK', 'LUK', 'JHN', 'ACT']);
+const SWAP_QUEUE_DEPTHS = [5, 10, 20];
+const SWAP_RATE_BANDS = [0.2, 0.4, 0.6, 0.8, 1.01];
 const LENGTH_BANDS = 10;
-
-function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) {
-      const substitution = (previous[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1);
-      current.push(Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1, substitution));
-    }
-    previous = current;
-  }
-  return previous[b.length] ?? 0;
-}
-
-function similarity(a: string, b: string): number {
-  return 1 - editDistance(a, b) / Math.max(a.length, b.length, 1);
-}
-
-/** Tokens on each side that the longest common subsequence leaves unmatched. */
-function unmatchedTokens(a: string[], b: string[]): { left: string[]; right: string[] } {
-  const table = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      const row = table[i]!;
-      row[j] =
-        a[i] === b[j]
-          ? (table[i + 1]![j + 1] ?? 0) + 1
-          : Math.max(table[i + 1]![j] ?? 0, row[j + 1] ?? 0);
-    }
-  }
-  const left: string[] = [];
-  const right: string[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++;
-      j++;
-    } else if ((table[i + 1]![j] ?? 0) >= (table[i]![j + 1] ?? 0)) {
-      left.push(a[i++]!);
-    } else {
-      right.push(b[j++]!);
-    }
-  }
-  left.push(...a.slice(i));
-  right.push(...b.slice(j));
-  return { left, right };
-}
-
-/** Tokens dropped and added between two editions of a verse, respellings removed. */
-function revisionEdits(earlier: string, later: string): { dropped: string[]; added: string[] } {
-  const words = (text: string) => tokenize(text).map(foldCase);
-  const { left, right } = unmatchedTokens(words(earlier), words(later));
-  const added = [...right];
-  const dropped: string[] = [];
-  for (const token of left) {
-    const index = added.findIndex((other) => similarity(token, other) >= RESPELLING_SIMILARITY);
-    if (index < 0) dropped.push(token);
-    else added.splice(index, 1);
-  }
-  return { dropped, added };
-}
 
 function lengthBand(tokens: number, cuts: number[]): number {
   const band = cuts.findIndex((cut) => tokens <= cut);
@@ -128,6 +85,33 @@ function lengthBand(tokens: number, cuts: number[]): number {
 
 function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
+}
+
+/**
+ * The revision rate among verses of the same length decile, so a check that
+ * merely prefers long verses scores a lift of 1.
+ */
+function lengthMatchedRate(
+  revised: ReadonlySet<string>,
+  verses: ReadonlyArray<{ ref: string }>,
+  tokensByRef: ReadonlyMap<string, number>,
+): (ref: string) => number {
+  const sortedLengths = [...tokensByRef.values()].sort((a, b) => a - b);
+  const cuts = Array.from(
+    { length: LENGTH_BANDS - 1 },
+    (_, band) => sortedLengths[Math.floor(((band + 1) * sortedLengths.length) / LENGTH_BANDS)] ?? 0,
+  );
+  const bandTotals = new Array<number>(LENGTH_BANDS).fill(0);
+  const bandRevised = new Array<number>(LENGTH_BANDS).fill(0);
+  for (const verse of verses) {
+    const band = lengthBand(tokensByRef.get(verse.ref) ?? 0, cuts);
+    bandTotals[band]!++;
+    if (revised.has(verse.ref)) bandRevised[band]!++;
+  }
+  return (ref: string) => {
+    const band = lengthBand(tokensByRef.get(ref) ?? 0, cuts);
+    return (bandRevised[band] ?? 0) / Math.max(bandTotals[band] ?? 0, 1);
+  };
 }
 
 interface RankedFinding {
@@ -142,22 +126,7 @@ function report(
   tokensByRef: ReadonlyMap<string, number>,
   findings: readonly RankedFinding[],
 ): Array<Record<string, unknown>> {
-  const sortedLengths = [...tokensByRef.values()].sort((a, b) => a - b);
-  const cuts = Array.from(
-    { length: LENGTH_BANDS - 1 },
-    (_, band) => sortedLengths[Math.floor(((band + 1) * sortedLengths.length) / LENGTH_BANDS)] ?? 0,
-  );
-  const bandTotals = new Array<number>(LENGTH_BANDS).fill(0);
-  const bandRevised = new Array<number>(LENGTH_BANDS).fill(0);
-  for (const verse of verses) {
-    const band = lengthBand(tokensByRef.get(verse.ref) ?? 0, cuts);
-    bandTotals[band]!++;
-    if (revised.has(verse.ref)) bandRevised[band]!++;
-  }
-  const expectedFor = (ref: string) => {
-    const band = lengthBand(tokensByRef.get(ref) ?? 0, cuts);
-    return (bandRevised[band] ?? 0) / Math.max(bandTotals[band] ?? 0, 1);
-  };
+  const expectedFor = lengthMatchedRate(revised, verses, tokensByRef);
 
   console.log(
     `\n=== ${label}: ${revised.size} of ${verses.length} verses (${pct(revised.size / verses.length)}) ===`,
@@ -191,6 +160,159 @@ function report(
   }
 
   return rows;
+}
+
+interface SwapOutcome {
+  from: string;
+  to: string;
+  learnedRate: number;
+  pending: string[];
+  applied: number;
+}
+
+function tallySwaps(
+  label: string,
+  outcomes: readonly SwapOutcome[],
+  anyRevision: ReadonlySet<string>,
+  expectedFor: (ref: string) => number,
+): Record<string, unknown> {
+  const refs = outcomes.flatMap((outcome) => outcome.pending);
+  const applied = outcomes.reduce((sum, outcome) => sum + outcome.applied, 0);
+  const revised = refs.filter((ref) => anyRevision.has(ref)).length;
+  const expected = refs.reduce((sum, ref) => sum + expectedFor(ref), 0) / Math.max(refs.length, 1);
+  const predicted =
+    outcomes.reduce((sum, outcome) => sum + outcome.learnedRate * outcome.pending.length, 0) /
+    Math.max(refs.length, 1);
+  const verseRate = revised / Math.max(refs.length, 1);
+  console.log(
+    `${label.padEnd(14)}  ${String(outcomes.length).padStart(5)}  ${String(refs.length).padStart(6)}  ` +
+      `${pct(predicted).padStart(9)}  ${pct(applied / Math.max(refs.length, 1)).padStart(7)}  ` +
+      `${pct(verseRate).padStart(7)}  ${pct(expected).padStart(14)}  ${(verseRate / expected).toFixed(2)}x`,
+  );
+  return {
+    label,
+    swaps: outcomes.length,
+    verseFlags: refs.length,
+    predictedRate: predicted,
+    swapApplied: applied / Math.max(refs.length, 1),
+    verseRevised: verseRate,
+    lengthMatched: expected,
+  };
+}
+
+/**
+ * Learns swaps from the training books, runs the swap check on the held-out
+ * books' earlier text, and asks of each flagged verse whether the revisers
+ * dropped the old word there. A verse counts once per swap that flags it.
+ */
+function measureSwaps(
+  verses: readonly VerseRecord[],
+  laterByRef: ReadonlyMap<string, string>,
+  anyRevision: ReadonlySet<string>,
+  tokensByRef: ReadonlyMap<string, number>,
+): Record<string, unknown> {
+  const training = verses.filter((verse) => SWAP_TRAINING_BOOKS.has(verse.book));
+  const heldOut = verses.filter((verse) => !SWAP_TRAINING_BOOKS.has(verse.book));
+  const swaps = deriveRevisionSwaps(
+    training.map((verse) => ({
+      earlier: verse.draft ?? '',
+      later: laterByRef.get(verse.ref) ?? '',
+    })),
+  );
+  const partlyRevised = verses.map((verse) =>
+    SWAP_TRAINING_BOOKS.has(verse.book)
+      ? { ...verse, revision: laterByRef.get(verse.ref) ?? null }
+      : verse,
+  );
+  const findings = revisionSwapCheck.run({ verses: partlyRevised, terms: [] });
+
+  const droppedByRef = new Map(
+    heldOut.map((verse) => [
+      verse.ref,
+      new Set(revisionEdits(verse.draft ?? '', laterByRef.get(verse.ref) ?? '').dropped),
+    ]),
+  );
+  const outcomes: SwapOutcome[] = findings
+    .map((finding) => {
+      const swap = swaps.find((candidate) => candidate.from === finding.evidence['from']);
+      if (!swap) throw new Error(`Check fired a swap the measurement did not learn.`);
+      const pending = heldOut
+        .filter((verse) => revisionTokens(verse.draft ?? '').includes(swap.from))
+        .map((verse) => verse.ref);
+      if (pending.length !== finding.evidence['pendingCount']) {
+        throw new Error(`Swap ${swap.from}: check listed a different verse count than recomputed.`);
+      }
+      const applied = pending.filter((ref) => droppedByRef.get(ref)?.has(swap.from)).length;
+      return { from: swap.from, to: swap.to, learnedRate: swap.rate, pending, applied };
+    })
+    .sort((a, b) => b.learnedRate - a.learnedRate || b.pending.length - a.pending.length);
+
+  const heldOutRevised = heldOut.filter((verse) => anyRevision.has(verse.ref));
+  const flagged = new Set(outcomes.flatMap((outcome) => outcome.pending));
+  const drops = [...droppedByRef.values()].flatMap((dropped) => [...dropped]);
+  const learned = new Set(swaps.map((swap) => swap.from));
+  const expectedFor = lengthMatchedRate(anyRevision, verses, tokensByRef);
+
+  console.log(
+    `\n=== Revision swaps: learned from ${training.length} verses (${[...SWAP_TRAINING_BOOKS].join(' ')}), ` +
+      `scored on ${heldOut.length} held-out verses ===`,
+  );
+  console.log(`${swaps.length} swaps learned, ${findings.length} fire on held-out books`);
+  console.log('swaps by rank     swaps   flags  predicted  applied  revised  length-matched  lift');
+  const byDepth = [
+    ...SWAP_QUEUE_DEPTHS.filter((depth) => depth < outcomes.length),
+    outcomes.length,
+  ].map((depth) => tallySwaps(`top ${depth}`, outcomes.slice(0, depth), anyRevision, expectedFor));
+  console.log('learned rate');
+  const byRate = SWAP_RATE_BANDS.slice(0, -1).map((low, index) => {
+    const high = SWAP_RATE_BANDS[index + 1]!;
+    const band = outcomes.filter(
+      (outcome) => outcome.learnedRate >= low && outcome.learnedRate < high,
+    );
+    return tallySwaps(
+      `${low.toFixed(1)} to ${Math.min(high, 1).toFixed(1)}`,
+      band,
+      anyRevision,
+      expectedFor,
+    );
+  });
+
+  const distinctWords = heldOut.reduce(
+    (sum, verse) => sum + new Set(revisionTokens(verse.draft ?? '')).size,
+    0,
+  );
+  console.log(
+    `baseline: a word picked at random from a held-out verse was dropped ${pct(drops.length / distinctWords)} of the time`,
+  );
+  const revisedFlagged = heldOutRevised.filter((verse) => flagged.has(verse.ref)).length;
+  const dropsExplained = drops.filter((token) => learned.has(token)).length;
+  console.log(
+    `coverage: ${revisedFlagged} of ${heldOutRevised.length} revised held-out verses flagged ` +
+      `(${pct(revisedFlagged / heldOutRevised.length)}); ${dropsExplained} of ${drops.length} dropped words ` +
+      `explained by a learned swap (${pct(dropsExplained / drops.length)})`,
+  );
+  console.log('\nfrom             to                learned  held-out  verses');
+  for (const outcome of outcomes.slice(0, SWAP_QUEUE_DEPTHS.at(-1))) {
+    console.log(
+      `${outcome.from.padEnd(16)} ${outcome.to.padEnd(16)}  ${pct(outcome.learnedRate).padStart(7)}  ` +
+        `${pct(outcome.applied / outcome.pending.length).padStart(8)}  ${String(outcome.pending.length).padStart(6)}`,
+    );
+  }
+
+  return {
+    trainingBooks: [...SWAP_TRAINING_BOOKS],
+    trainingVerses: training.length,
+    heldOutVerses: heldOut.length,
+    swapsLearned: swaps.length,
+    swapsFiring: findings.length,
+    byDepth,
+    byRate,
+    revisedVersesFlagged: revisedFlagged,
+    revisedVersesHeldOut: heldOutRevised.length,
+    droppedWordsExplained: dropsExplained,
+    droppedWordsHeldOut: drops.length,
+    randomWordDropped: drops.length / distinctWords,
+  };
 }
 
 async function main(): Promise<void> {
@@ -233,6 +355,7 @@ async function main(): Promise<void> {
   ] as const) {
     results[label] = report(label, revised, verses, tokensByRef, findings);
   }
+  const swapResults = measureSwaps(verses, laterByRef, anyRevision, tokensByRef);
 
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(
@@ -248,6 +371,7 @@ async function main(): Promise<void> {
         systemicMinVerses: SYSTEMIC_MIN_VERSES,
         anyRevision: { revised: anyRevision.size, depths: results['any revision'] },
         verseSpecific: { revised: verseSpecific.size, depths: results['verse-specific'] },
+        revisionSwaps: swapResults,
       },
       null,
       2,

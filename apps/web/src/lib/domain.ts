@@ -62,6 +62,11 @@ export const CHECK_META: Record<CheckType, CheckMeta> = {
     short: 'Drift',
     blurb: 'The back-translation diverges in meaning from the source.',
   },
+  REVISION_SWAP: {
+    label: 'Revision swap',
+    short: 'Swap',
+    blurb: 'Revised verses replaced this word, and these unrevised verses still use it.',
+  },
 };
 
 export const SEVERITY_LABEL: Record<Severity, string> = {

@@ -33,6 +33,7 @@ export const CHECK_TYPES = [
   'UNTRANSLATED',
   'ENCODING',
   'SEMANTIC_DRIFT',
+  'REVISION_SWAP',
 ] as const;
 export type CheckType = (typeof CHECK_TYPES)[number];
 
@@ -53,6 +54,8 @@ export interface VerseRecord {
   source: string;
   draft: string | null;
   backTrans: string | null;
+  /** The team's revised text, for verses a revision has reached. */
+  revision?: string | null;
 }
 
 /** A key term and its approved renderings for one project. */

@@ -45,7 +45,7 @@ const DEMO_WEIGHTS = [0.98, 0.95, 0.8743, 0.8581, 0.85, 0.8149, 0.7625, 0.7625, 
 
 const FIGURES = [
   { value: '0.9–1.4%', label: 'False Positives', note: 'On four published Bibles' },
-  { value: '93%', label: 'Recall', note: '270 injected defects' },
+  { value: '91%', label: 'Recall', note: '220 injected defects' },
   { value: '100%', label: 'Precision at 100', note: 'Top of a 31k-verse queue' },
   { value: '<1s', label: 'Per Bible', note: 'No GPU, no network' },
 ];

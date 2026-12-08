@@ -70,6 +70,8 @@ function Body({ finding }: { finding: QueueFinding }) {
       return <Encoding evidence={evidence} />;
     case 'SEMANTIC_DRIFT':
       return <SemanticDrift evidence={evidence} />;
+    case 'REVISION_SWAP':
+      return <RevisionSwap evidence={evidence} />;
     default:
       return <p className={styles.note}>No structured view for this check type.</p>;
   }
@@ -81,6 +83,48 @@ function Body({ finding }: { finding: QueueFinding }) {
 
 /** A grouped finding can list hundreds of verses; past this the list scrolls. */
 const MISSED_REFS_SHOWN = 60;
+
+function RevisionSwap({ evidence }: { evidence: Record<string, unknown> }) {
+  const from = evString(evidence, 'from');
+  const to = evString(evidence, 'to');
+  const rate = evNumber(evidence, 'rate');
+  const revisedVerses = evNumber(evidence, 'revisedVerses');
+  const pending = evVerseRefs(evidence, 'verses');
+  const pendingCount = evNumber(evidence, 'pendingCount') ?? pending.length;
+  const hidden = pendingCount - Math.min(pending.length, MISSED_REFS_SHOWN);
+
+  return (
+    <>
+      <dl className={styles.facts}>
+        <div className={styles.fact}>
+          <dt>Old Word</dt>
+          <dd>{from ?? '—'}</dd>
+        </div>
+        <div className={styles.fact}>
+          <dt>Revised To</dt>
+          <dd>{to ?? '—'}</dd>
+        </div>
+        <div className={styles.fact}>
+          <dt>Swapped In</dt>
+          <dd>
+            {rate === null ? '—' : percent(rate)}
+            {revisedVerses !== null && ` (${integer(revisedVerses)} verses)`}
+          </dd>
+        </div>
+      </dl>
+
+      <div className={styles.group}>
+        <span className={styles.groupLabel}>Still In {integer(pendingCount)} Verses</span>
+        <ul className={styles.refList}>
+          {pending.slice(0, MISSED_REFS_SHOWN).map((ref) => (
+            <li key={ref}>{ref}</li>
+          ))}
+          {hidden > 0 && <li className={styles.refMore}>+{integer(hidden)} more</li>}
+        </ul>
+      </div>
+    </>
+  );
+}
 
 function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
   const lemma = evString(evidence, 'sourceLemma');

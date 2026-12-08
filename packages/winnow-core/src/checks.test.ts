@@ -4,6 +4,7 @@ import {
   encodingCheck,
   parallelPassageCheck,
   rejectedTermCheck,
+  revisionSwapCheck,
   structuralCheck,
   termConsistencyCheck,
   untranslatedCheck,
@@ -23,6 +24,7 @@ function verse(partial: Partial<VerseRecord> & { source: string }): VerseRecord 
     source: partial.source,
     draft: partial.draft ?? null,
     backTrans: partial.backTrans ?? null,
+    revision: partial.revision ?? null,
   };
 }
 
@@ -366,5 +368,29 @@ describe('rollupByVerse', () => {
     expect(rollups[0]!.verseId).toBe('v1');
     expect(rollups[0]!.checkTypes).toHaveLength(2);
     expect(rollups[0]!.confidence).toBeCloseTo(0.95, 5);
+  });
+});
+
+describe('revisionSwapCheck', () => {
+  const revised = (n: number) =>
+    verse({ source: 'the people went', draft: `orang lama pergi ${n}`, revision: `orang baru pergi ${n}` });
+
+  it('flags unrevised verses that keep a word the revised verses replaced, as one finding', () => {
+    const pending = [
+      verse({ source: 'the people came', draft: 'orang lama datang' }),
+      verse({ source: 'the people sat', draft: 'orang lama duduk' }),
+    ];
+    const findings = revisionSwapCheck.run(
+      ctx([...[1, 2, 3, 4, 5].map(revised), ...pending, verse({ source: 'x', draft: 'orang baru' })]),
+    );
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.ref).toBe(pending[0]!.ref);
+    expect(findings[0]!.score).toBeCloseTo(0.9, 5);
+    expect(findings[0]!.evidence).toMatchObject({ from: 'lama', to: 'baru', pendingCount: 2 });
+  });
+
+  it('returns nothing when no verse has been revised', () => {
+    expect(revisionSwapCheck.run(ctx([verse({ source: 'x', draft: 'orang lama' })]))).toEqual([]);
   });
 });

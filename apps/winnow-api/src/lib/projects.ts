@@ -2,7 +2,7 @@
  * Creating a project with its verses, shared by the USFM and eBible imports.
  */
 
-import { prisma } from '@koine/db';
+import { Prisma, prisma } from '@koine/db';
 
 /**
  * Verses go in as chunked `createMany` calls inside one transaction, so a
@@ -53,21 +53,31 @@ export async function createProjectWithVerses(
   );
 }
 
+/** Per-verse text a USFM upload can write onto an existing project. */
+export type VerseTextField = 'draft' | 'revision';
+
+const VERSE_TEXT_COLUMNS: Record<VerseTextField, Prisma.Sql> = {
+  draft: Prisma.raw('"draft"'),
+  revision: Prisma.raw('"revision"'),
+};
+
 /**
- * Write draft text onto an existing project's verses by reference, in one
- * statement. Verses the draft does not mention keep their current draft.
- * Returns the number of verses updated.
+ * Write draft or revised text onto an existing project's verses by reference,
+ * in one statement. Verses the upload does not mention keep their current
+ * text. Returns the number of verses updated.
  */
-export async function applyDraft(
+export async function applyVerseText(
   projectId: string,
-  drafts: ReadonlyArray<{ ref: string; draft: string }>,
+  field: VerseTextField,
+  rows: ReadonlyArray<{ ref: string; text: string }>,
 ): Promise<number> {
-  if (drafts.length === 0) return 0;
-  const refs = drafts.map((entry) => entry.ref);
-  const texts = drafts.map((entry) => entry.draft);
+  if (rows.length === 0) return 0;
+  const refs = rows.map((row) => row.ref);
+  const texts = rows.map((row) => row.text);
+  const column = VERSE_TEXT_COLUMNS[field];
   return prisma.$executeRaw`
     UPDATE "verses" AS v
-    SET "draft" = d.draft
-    FROM unnest(${refs}::text[], ${texts}::text[]) AS d(ref, draft)
+    SET ${column} = d.text
+    FROM unnest(${refs}::text[], ${texts}::text[]) AS d(ref, text)
     WHERE v."projectId" = ${projectId} AND v."ref" = d.ref`;
 }

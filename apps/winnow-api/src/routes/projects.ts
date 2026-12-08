@@ -8,7 +8,12 @@ import { pairDocuments, parseUsfmDocument } from '@koine/usfm/document';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.js';
-import { MAX_NAME_LENGTH, applyDraft, createProjectWithVerses } from '../lib/projects.js';
+import {
+  MAX_NAME_LENGTH,
+  applyVerseText,
+  createProjectWithVerses,
+  type VerseTextField,
+} from '../lib/projects.js';
 
 const IdParams = z.object({ id: z.string().min(1) });
 
@@ -18,7 +23,7 @@ const IdParams = z.object({ id: z.string().min(1) });
  * request exhaust the process.
  */
 const IMPORT_BODY_LIMIT_BYTES = 24 * 1024 * 1024;
-const DRAFT_BODY_LIMIT_BYTES = 12 * 1024 * 1024;
+const TEXT_BODY_LIMIT_BYTES = 12 * 1024 * 1024;
 
 const ImportBody = z
   .object({
@@ -34,6 +39,33 @@ const ImportBody = z
   .strict();
 
 const DraftBody = z.object({ draftUsfm: z.string().min(1) }).strict();
+const RevisionBody = z.object({ revisionUsfm: z.string().min(1) }).strict();
+
+async function loadUsfmOnto(id: string, field: VerseTextField, usfm: string) {
+  const project = await prisma.project.findUnique({ where: { id }, select: { id: true } });
+  if (!project) throw notFound('Project', id);
+
+  const parsed = parseUsfmDocument(usfm);
+  const sourceRefs = new Set(
+    (await prisma.verse.findMany({ where: { projectId: id }, select: { ref: true } })).map(
+      (verse) => verse.ref,
+    ),
+  );
+  const matched = parsed.verses.filter((verse) => sourceRefs.has(verse.ref));
+  if (matched.length === 0) {
+    throw badRequest(
+      `No ${field === 'draft' ? 'draft' : 'revised'} verse matched a source verse. Check the file covers the project's books.`,
+      parsed.warnings,
+    );
+  }
+
+  const updated = await applyVerseText(
+    id,
+    field,
+    matched.map((verse) => ({ ref: verse.ref, text: verse.text })),
+  );
+  return { updated, unmatched: parsed.verses.length - matched.length, warnings: parsed.warnings };
+}
 
 export const projectRoutes: FastifyPluginAsync = async (app) => {
   app.post('/v1/projects', { bodyLimit: IMPORT_BODY_LIMIT_BYTES }, async (request, reply) => {
@@ -78,36 +110,29 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
 
   // Loads a draft into a project that already has its source, which is how a
   // project started from a Ford donor gets its first draft.
-  app.put('/v1/projects/:id/draft', { bodyLimit: DRAFT_BODY_LIMIT_BYTES }, async (request) => {
+  app.put('/v1/projects/:id/draft', { bodyLimit: TEXT_BODY_LIMIT_BYTES }, async (request) => {
     const { id } = IdParams.parse(request.params);
     const body = DraftBody.parse(request.body);
-
-    const project = await prisma.project.findUnique({ where: { id }, select: { id: true } });
-    if (!project) throw notFound('Project', id);
-
-    const draft = parseUsfmDocument(body.draftUsfm);
-    const sourceRefs = new Set(
-      (await prisma.verse.findMany({ where: { projectId: id }, select: { ref: true } })).map(
-        (verse) => verse.ref,
-      ),
-    );
-    const matched = draft.verses.filter((verse) => sourceRefs.has(verse.ref));
-    if (matched.length === 0) {
-      throw badRequest(
-        "No draft verse matched a source verse. Check the file covers the project's books.",
-        draft.warnings,
-      );
-    }
-
-    const updated = await applyDraft(
-      id,
-      matched.map((verse) => ({ ref: verse.ref, draft: verse.text })),
-    );
+    const loaded = await loadUsfmOnto(id, 'draft', body.draftUsfm);
     return {
       id,
-      draftedCount: updated,
-      draftOnly: draft.verses.length - matched.length,
-      warnings: draft.warnings,
+      draftedCount: loaded.updated,
+      draftOnly: loaded.unmatched,
+      warnings: loaded.warnings,
+    };
+  });
+
+  // Loads the books a revision has reached. The revision-swap check learns
+  // from these verses and flags the rest.
+  app.put('/v1/projects/:id/revision', { bodyLimit: TEXT_BODY_LIMIT_BYTES }, async (request) => {
+    const { id } = IdParams.parse(request.params);
+    const body = RevisionBody.parse(request.body);
+    const loaded = await loadUsfmOnto(id, 'revision', body.revisionUsfm);
+    return {
+      id,
+      revisedCount: loaded.updated,
+      revisionOnly: loaded.unmatched,
+      warnings: loaded.warnings,
     };
   });
 
