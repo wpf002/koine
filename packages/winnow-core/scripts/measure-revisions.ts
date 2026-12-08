@@ -48,13 +48,14 @@ import path from 'node:path';
 
 import { alignTranslations, parseVref } from '@koine/corpus';
 import { tokenize } from '@koine/usfm';
-import type { VerseRecord } from '@koine/types';
+import type { CheckFinding, VerseRecord } from '@koine/types';
 import {
   deriveRevisionSwaps,
   revisionEdits,
   revisionSwapCheck,
   revisionTokens,
   runChecks,
+  type RevisionSwap,
 } from '../src/index.js';
 import { DATA_DIR, fetchCached, toVerses } from './harness.js';
 
@@ -200,6 +201,66 @@ function tallySwaps(
   };
 }
 
+/** What happened, in the held-out books, to each verse a fired swap listed. */
+function swapOutcomes(
+  findings: readonly CheckFinding[],
+  swaps: readonly RevisionSwap[],
+  heldOut: readonly VerseRecord[],
+  droppedByRef: ReadonlyMap<string, ReadonlySet<string>>,
+): SwapOutcome[] {
+  return findings
+    .map((finding) => {
+      const swap = swaps.find((candidate) => candidate.from === finding.evidence['from']);
+      if (!swap) throw new Error(`Check fired a swap the measurement did not learn.`);
+      const pending = heldOut
+        .filter((verse) => revisionTokens(verse.draft ?? '').includes(swap.from))
+        .map((verse) => verse.ref);
+      if (pending.length !== finding.evidence['pendingCount']) {
+        throw new Error(`Swap ${swap.from}: check listed a different verse count than recomputed.`);
+      }
+      const applied = pending.filter((ref) => droppedByRef.get(ref)?.has(swap.from)).length;
+      return { from: swap.from, to: swap.to, learnedRate: swap.rate, pending, applied };
+    })
+    .sort((a, b) => b.learnedRate - a.learnedRate || b.pending.length - a.pending.length);
+}
+
+/** The swap queue tallied by rank and by learned rate, one printed row each. */
+function tallySwapGroups(
+  outcomes: readonly SwapOutcome[],
+  anyRevision: ReadonlySet<string>,
+  expectedFor: (ref: string) => number,
+): { byDepth: Array<Record<string, unknown>>; byRate: Array<Record<string, unknown>> } {
+  const byDepth = [
+    ...SWAP_QUEUE_DEPTHS.filter((depth) => depth < outcomes.length),
+    outcomes.length,
+  ].map((depth) => tallySwaps(`top ${depth}`, outcomes.slice(0, depth), anyRevision, expectedFor));
+  console.log('learned rate');
+  const byRate = SWAP_RATE_BANDS.slice(0, -1).map((low, index) => {
+    const high = SWAP_RATE_BANDS[index + 1]!;
+    const band = outcomes.filter(
+      (outcome) => outcome.learnedRate >= low && outcome.learnedRate < high,
+    );
+    return tallySwaps(
+      `${low.toFixed(1)} to ${Math.min(high, 1).toFixed(1)}`,
+      band,
+      anyRevision,
+      expectedFor,
+    );
+  });
+  return { byDepth, byRate };
+}
+
+/** The strongest swaps, learned rate against what the held-out books did. */
+function printSwapTable(outcomes: readonly SwapOutcome[]): void {
+  console.log('\nfrom             to                learned  held-out  verses');
+  for (const outcome of outcomes.slice(0, SWAP_QUEUE_DEPTHS.at(-1))) {
+    console.log(
+      `${outcome.from.padEnd(16)} ${outcome.to.padEnd(16)}  ${pct(outcome.learnedRate).padStart(7)}  ` +
+        `${pct(outcome.applied / outcome.pending.length).padStart(8)}  ${String(outcome.pending.length).padStart(6)}`,
+    );
+  }
+}
+
 /**
  * Learns swaps from the training books, runs the swap check on the held-out
  * books' earlier text, and asks of each flagged verse whether the revisers
@@ -232,20 +293,7 @@ function measureSwaps(
       new Set(revisionEdits(verse.draft ?? '', laterByRef.get(verse.ref) ?? '').dropped),
     ]),
   );
-  const outcomes: SwapOutcome[] = findings
-    .map((finding) => {
-      const swap = swaps.find((candidate) => candidate.from === finding.evidence['from']);
-      if (!swap) throw new Error(`Check fired a swap the measurement did not learn.`);
-      const pending = heldOut
-        .filter((verse) => revisionTokens(verse.draft ?? '').includes(swap.from))
-        .map((verse) => verse.ref);
-      if (pending.length !== finding.evidence['pendingCount']) {
-        throw new Error(`Swap ${swap.from}: check listed a different verse count than recomputed.`);
-      }
-      const applied = pending.filter((ref) => droppedByRef.get(ref)?.has(swap.from)).length;
-      return { from: swap.from, to: swap.to, learnedRate: swap.rate, pending, applied };
-    })
-    .sort((a, b) => b.learnedRate - a.learnedRate || b.pending.length - a.pending.length);
+  const outcomes = swapOutcomes(findings, swaps, heldOut, droppedByRef);
 
   const heldOutRevised = heldOut.filter((verse) => anyRevision.has(verse.ref));
   const flagged = new Set(outcomes.flatMap((outcome) => outcome.pending));
@@ -259,23 +307,7 @@ function measureSwaps(
   );
   console.log(`${swaps.length} swaps learned, ${findings.length} fire on held-out books`);
   console.log('swaps by rank     swaps   flags  predicted  applied  revised  length-matched  lift');
-  const byDepth = [
-    ...SWAP_QUEUE_DEPTHS.filter((depth) => depth < outcomes.length),
-    outcomes.length,
-  ].map((depth) => tallySwaps(`top ${depth}`, outcomes.slice(0, depth), anyRevision, expectedFor));
-  console.log('learned rate');
-  const byRate = SWAP_RATE_BANDS.slice(0, -1).map((low, index) => {
-    const high = SWAP_RATE_BANDS[index + 1]!;
-    const band = outcomes.filter(
-      (outcome) => outcome.learnedRate >= low && outcome.learnedRate < high,
-    );
-    return tallySwaps(
-      `${low.toFixed(1)} to ${Math.min(high, 1).toFixed(1)}`,
-      band,
-      anyRevision,
-      expectedFor,
-    );
-  });
+  const { byDepth, byRate } = tallySwapGroups(outcomes, anyRevision, expectedFor);
 
   const distinctWords = heldOut.reduce(
     (sum, verse) => sum + new Set(revisionTokens(verse.draft ?? '')).size,
@@ -291,13 +323,7 @@ function measureSwaps(
       `(${pct(revisedFlagged / heldOutRevised.length)}); ${dropsExplained} of ${drops.length} dropped words ` +
       `explained by a learned swap (${pct(dropsExplained / drops.length)})`,
   );
-  console.log('\nfrom             to                learned  held-out  verses');
-  for (const outcome of outcomes.slice(0, SWAP_QUEUE_DEPTHS.at(-1))) {
-    console.log(
-      `${outcome.from.padEnd(16)} ${outcome.to.padEnd(16)}  ${pct(outcome.learnedRate).padStart(7)}  ` +
-        `${pct(outcome.applied / outcome.pending.length).padStart(8)}  ${String(outcome.pending.length).padStart(6)}`,
-    );
-  }
+  printSwapTable(outcomes);
 
   return {
     trainingBooks: [...SWAP_TRAINING_BOOKS],
