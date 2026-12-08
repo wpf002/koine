@@ -64,6 +64,30 @@ describe('termConsistencyCheck', () => {
     expect(strong[0]!.score).toBeGreaterThan(weak[0]!.score);
   });
 
+  it('groups every miss of one term into a single finding anchored on the first', () => {
+    const verses = [
+      verse({ source: 'the covenant', draft: 'perjanjian itu' }),
+      verse({ source: 'the covenant', draft: 'perjanjian itu' }),
+      verse({ source: 'the covenant', draft: 'perjanjian itu' }),
+      verse({ source: 'his covenant', draft: 'janji dia' }),
+      verse({ source: 'a covenant', draft: 'suatu ikatan' }),
+    ];
+    const findings = termConsistencyCheck.run(
+      ctx(verses, [
+        { sourceLemma: 'covenant', gloss: null, approved: ['perjanjian'], rejected: [] },
+      ]),
+    );
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.ref).toBe(verses[3]!.ref);
+    expect(findings[0]!.evidence['missCount']).toBe(2);
+    expect(findings[0]!.evidence['verses']).toEqual([
+      { verseId: verses[3]!.id, ref: verses[3]!.ref },
+      { verseId: verses[4]!.id, ref: verses[4]!.ref },
+    ]);
+    expect(findings[0]!.message).toContain('2 of 5 verses');
+  });
+
   it('stays silent when the term has no approved renderings to check against', () => {
     const verses = [verse({ source: 'the covenant', draft: 'apa pun' })];
     const findings = termConsistencyCheck.run(

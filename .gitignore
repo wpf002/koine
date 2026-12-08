@@ -39,3 +39,4 @@ data/cache/
 
 # eBible files the import route caches under each app's working directory.
 apps/*/data/
+packages/*/data/

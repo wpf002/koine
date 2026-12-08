@@ -23,6 +23,7 @@ import {
   evNumber,
   evString,
   evStringArray,
+  evVerseRefs,
   integer,
   percent,
 } from '@/lib/domain';
@@ -78,6 +79,9 @@ function Body({ finding }: { finding: QueueFinding }) {
 // Key terms
 // ---------------------------------------------------------------------------
 
+/** A grouped finding can list hundreds of verses; past this the list scrolls. */
+const MISSED_REFS_SHOWN = 60;
+
 function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
   const lemma = evString(evidence, 'sourceLemma');
   const gloss = evString(evidence, 'gloss');
@@ -85,6 +89,9 @@ function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
   const occurrences = evNumber(evidence, 'occurrencesInProject');
   const rendered = evNumber(evidence, 'renderedConsistently');
   const consistency = evNumber(evidence, 'consistency');
+  const missed = evVerseRefs(evidence, 'verses');
+  const missCount = evNumber(evidence, 'missCount') ?? missed.length;
+  const hidden = missCount - Math.min(missed.length, MISSED_REFS_SHOWN);
 
   return (
     <>
@@ -104,6 +111,18 @@ function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
       </dl>
 
       {gloss && <p className={styles.note}>Gloss: {gloss}</p>}
+
+      {missCount > 1 && (
+        <div className={styles.group}>
+          <span className={styles.groupLabel}>Missing In {integer(missCount)} Verses</span>
+          <ul className={styles.refList}>
+            {missed.slice(0, MISSED_REFS_SHOWN).map((ref) => (
+              <li key={ref}>{ref}</li>
+            ))}
+            {hidden > 0 && <li className={styles.refMore}>+{integer(hidden)} more</li>}
+          </ul>
+        </div>
+      )}
 
       <div className={styles.group}>
         <span className={styles.groupLabel}>Approved renderings</span>
@@ -142,7 +161,9 @@ function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
             {percent(consistency)} of the {occurrences ?? 0} verses using this term render it with
             an approved form.{' '}
             {consistency >= 0.8
-              ? 'The term is otherwise stable, so this verse stands out.'
+              ? missCount > 1
+                ? 'The term is otherwise stable, so these verses stand out. Decide once whether they need the approved form or the list needs another rendering.'
+                : 'The term is otherwise stable, so this verse stands out.'
               : 'The term is unstable across the project — the term list itself may need revisiting before this draft does.'}
           </p>
         </div>
@@ -368,8 +389,8 @@ function Untranslated({ evidence }: { evidence: Record<string, unknown> }) {
       )}
 
       <p className={styles.note}>
-        This is usually a copy-paste during setup, a placeholder that survived review, or an
-        import that filled the draft column from the wrong file.
+        This is usually a copy-paste during setup, a placeholder that survived review, or an import
+        that filled the draft column from the wrong file.
       </p>
     </>
   );
@@ -408,8 +429,8 @@ function SemanticDrift({ evidence }: { evidence: Record<string, unknown> }) {
         <Meter label="Similarity" value={similarity} />
         <p className={styles.note}>
           Scored by the ML service against the back-translation, not the draft itself. Anything
-          under 0.60 is surfaced; the check produces nothing at all when the service is
-          unavailable, rather than guessing.
+          under 0.60 is surfaced; the check produces nothing at all when the service is unavailable,
+          rather than guessing.
         </p>
       </div>
 

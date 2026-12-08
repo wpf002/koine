@@ -170,11 +170,19 @@ The first version of this engine flagged **9.93%** of the Indonesian translation
 
 A reviewer reading 200 findings out of 30,958 verses sees 74% of the defects, and 4 in 5 of what they read is real.
 
-**The term check dominates queue quality.** Adding a machine-derived term list (co-occurrence, Dice ≥ 0.5) roughly halves it: precision at depth 200 falls from 81% to 54%, and recall at that depth from 73.6% to 30%.
+**The term check used to dominate queue quality.** With one finding per verse, adding a machine-derived term list (co-occurrence, Dice ≥ 0.5) cut precision at depth 200 from 81.0% to 45.5%, and recall at that depth from 73.6% to 29.1%.
 
 The cause is not bad terms. Every derived term scored above 0.87 consistency; `israel` scored 0.981 over 2,297 occurrences and still produced 44 findings, because 2% legitimate variation at that frequency is dozens of verses. Scoring a miss by the term's overall consistency therefore puts expected tail variation near the top of the queue.
 
-The fix is a product decision, not a threshold: a term with 44 unmatched verses should be **one** finding that says "review how you render _brothers_", pointing at a list, rather than 44 queue entries competing with real defects. That needs a finding that can reference many verses, so it is not done yet. Until it is, Winnow is only as good as a team-authored term list, and a machine-derived list makes it worse than running without one.
+The term check now emits **one** finding per term, anchored on its first miss and listing every verse that misses, so a checker makes one decision about the rendering. No score or threshold changed. Measured on the same run:
+
+| With the derived term list | Findings | Precision at 100 | Precision at 200 | Recall at 200 |
+| -------------------------- | -------- | ---------------- | ---------------- | ------------- |
+| One finding per verse      | 1,160    | 87.0%            | 45.5%            | 29.1%         |
+| One finding per term       | 668      | 73.0%            | 79.0%            | 67.7%         |
+| No term list               | 629      | 100%             | 81.0%            | 73.6%         |
+
+Depth 200 is back within 2 points of running without a list. The cost moved up the queue: the 39 term groups score near 0.9, so 27 of the first 100 entries are term groups. The harness injects no term defects, so it counts every group as a false positive; whether a checker agrees is a Phase 5 question. The groups were not down-weighted to win the number back, because the only injected-defect set is Spanish, which is held out.
 
 ## How Ford scores
 
@@ -199,7 +207,7 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 174 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft and map routes against Postgres
+- 177 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft and map routes against Postgres
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
 - `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16: 9 tables, 16 indexes, 10 foreign keys

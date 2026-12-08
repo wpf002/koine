@@ -58,6 +58,8 @@ The fix is structural, not a threshold. A term with 44 unmatched verses should b
 
 **Done when** the measured precision with a term list matches the measurement without one.
 
+**Status:** built. Grouped findings live in the finding's evidence (`missCount`, `verses`) rather than a join table, because nothing queries findings by a non-anchor verse yet; add `FindingVerse` when something does. With the derived list, precision at depth 200 is 79.0% against 81.0% without one (was 45.5%), recall at 200 is 67.7% against 73.6%. Precision at depth 100 fell from 87.0% to 73.0%, because 27 term groups now sit in the first 100. The reviewer sees the term, its approved renderings, and the verses that miss them.
+
 **Size** one week.
 
 ---

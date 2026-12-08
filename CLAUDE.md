@@ -38,7 +38,7 @@ Current measured baseline, so you can tell a regression from a fix:
 | Precision at queue depth 100            | 100%                                 |
 | Precision at queue depth 200            | 81.0%, with 73.6% recall             |
 
-With a machine-derived term list, precision at depth 200 falls to 45.5%. That is the known open defect, and Phase 2 of the roadmap is the fix.
+With a machine-derived term list, precision at depth 200 is 79.0% (was 45.5% before term findings were grouped per term). The first 100 entries now include 27 term groups, so precision at depth 100 with a term list is 73.0%.
 
 ## Architecture rules
 
@@ -77,7 +77,7 @@ This repo is public and the subject matter is one where a confidently wrong numb
 ```
 pnpm dev                                        web :3000, winnow-api :3001, ford-api :3002
 pnpm typecheck                                  all packages
-pnpm test                                       174 TypeScript tests (winnow-api's need DATABASE_URL)
+pnpm test                                       177 TypeScript tests (winnow-api's need DATABASE_URL)
 pnpm db:generate | db:migrate | db:seed         Prisma
 pnpm --filter @koine/winnow-core measure        the measurement harness
 pnpm --filter @koine/ford-core build:gap-list   regenerate the language datasets

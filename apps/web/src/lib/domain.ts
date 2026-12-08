@@ -213,6 +213,17 @@ export function evStringArray(evidence: Record<string, unknown>, key: string): s
     : [];
 }
 
+/** Grouped term evidence lists the verses that miss as `{ verseId, ref }` records. */
+export function evVerseRefs(evidence: Record<string, unknown>, key: string): string[] {
+  const value = evidence[key];
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    typeof item === 'object' && item !== null && typeof (item as { ref?: unknown }).ref === 'string'
+      ? [(item as { ref: string }).ref]
+      : [],
+  );
+}
+
 /** Encoding evidence is a list of `{ kind, ... }` records. */
 export function evIssueKinds(evidence: Record<string, unknown>, key: string): string[] {
   const value = evidence[key];

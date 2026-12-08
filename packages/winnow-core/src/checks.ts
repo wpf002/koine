@@ -41,12 +41,26 @@ function severityFromScore(score: number): Severity {
 // ---------------------------------------------------------------------------
 
 /**
- * Flags verses where the source uses a key term but the draft uses none of the
- * renderings the team approved.
+ * Most verses one grouped finding lists. A term the draft never renders could
+ * miss in thousands of verses, and the reviewer needs the pattern, not every
+ * row; the full count is kept in `missCount`.
+ */
+const MAX_GROUPED_VERSES = 500;
+
+/**
+ * Flags key terms the draft fails to render with an approved rendering: one
+ * finding per term, listing every verse that misses, anchored on the first.
+ *
+ * One finding per term rather than per verse is the Phase 2 fix. Measured on
+ * Spanish with a 40-term derived list, per-verse findings put 531 term misses
+ * into the queue and cut precision at depth 200 from 81.0% to 45.5%. The cause
+ * was not bad terms: `israel` was rendered consistently in 98.1% of 2,297
+ * occurrences and still produced 44 findings, each scoring near 0.9. A checker
+ * resolves that with one decision about the rendering, so it is one entry.
  *
  * The score is driven by how consistently the term is rendered elsewhere in
  * the same project. A term rendered correctly in 95% of its occurrences and
- * missing in one is a strong signal. A term that is all over the place is a
+ * missing in a few is a strong signal. A term that is all over the place is a
  * weak signal, and probably means the term list is wrong rather than the
  * draft, so it should not dominate the queue.
  */
@@ -57,47 +71,47 @@ export const termConsistencyCheck: Check = {
 
   run(ctx: CheckContext): CheckFinding[] {
     const findings: CheckFinding[] = [];
-    const drafted = ctx.verses.filter((v) => v.draft && v.draft.trim().length > 0);
+    const drafted = ctx.verses
+      .filter((v) => v.draft && v.draft.trim().length > 0)
+      .sort((a, b) => a.ordinal - b.ordinal);
 
     for (const term of ctx.terms) {
       if (term.approved.length === 0) continue;
 
       const occurrences = drafted.filter((v) => containsWord(v.source, term.sourceLemma));
-      if (occurrences.length === 0) continue;
+      const misses = occurrences.filter(
+        (verse) => !term.approved.some((rendering) => containsWord(verse.draft!, rendering)),
+      );
+      const anchor = misses[0];
+      if (!anchor) continue;
 
-      const hits: typeof occurrences = [];
-      const misses: typeof occurrences = [];
-      for (const verse of occurrences) {
-        const draft = verse.draft!;
-        const matched = term.approved.some((rendering) => containsWord(draft, rendering));
-        if (matched) hits.push(verse);
-        else misses.push(verse);
-      }
-
-      // Consistency of the term across the project, in 0..1.
-      const consistency = occurrences.length === 0 ? 0 : hits.length / occurrences.length;
-
-      for (const verse of misses) {
-        // A term that is otherwise rendered consistently makes a miss suspicious.
-        // A term rendered inconsistently everywhere is more likely a bad term list.
-        const score = clamp01(0.35 + 0.55 * consistency);
-        findings.push({
-          verseId: verse.id,
-          ref: verse.ref,
-          checkType: 'TERM_INCONSISTENCY',
-          severity: severityFromScore(score),
-          score,
-          message: `Source uses "${term.sourceLemma}" but the draft contains none of the approved renderings.`,
-          evidence: {
-            sourceLemma: term.sourceLemma,
-            gloss: term.gloss,
-            approved: term.approved,
-            occurrencesInProject: occurrences.length,
-            renderedConsistently: hits.length,
-            consistency: Number(consistency.toFixed(3)),
-          },
-        });
-      }
+      const rendered = occurrences.length - misses.length;
+      const consistency = rendered / occurrences.length;
+      const score = clamp01(0.35 + 0.55 * consistency);
+      findings.push({
+        verseId: anchor.id,
+        ref: anchor.ref,
+        checkType: 'TERM_INCONSISTENCY',
+        severity: severityFromScore(score),
+        score,
+        message:
+          misses.length === 1
+            ? `Source uses "${term.sourceLemma}" but the draft contains none of the approved renderings.`
+            : `"${term.sourceLemma}" has none of its approved renderings in ${misses.length} of ${occurrences.length} verses.`,
+        evidence: {
+          sourceLemma: term.sourceLemma,
+          gloss: term.gloss,
+          approved: term.approved,
+          occurrencesInProject: occurrences.length,
+          renderedConsistently: rendered,
+          consistency: Number(consistency.toFixed(3)),
+          missCount: misses.length,
+          verses: misses.slice(0, MAX_GROUPED_VERSES).map((verse) => ({
+            verseId: verse.id,
+            ref: verse.ref,
+          })),
+        },
+      });
     }
 
     return findings;
