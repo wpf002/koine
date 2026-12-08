@@ -33,3 +33,6 @@ packages/db/prisma/dev.db*
 # build-gap-list.ts and people should be able to read them without running it.
 data/ebible/
 data/cache/
+
+# TypeScript incremental cache
+*.tsbuildinfo

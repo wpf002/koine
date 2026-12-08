@@ -1,18 +1,54 @@
 /**
- * Landing page.
+ * Landing page. Static, so it renders with both APIs down.
  *
- * The repo is public, so this page is also the argument for the work. It is
- * written to be falsifiable rather than persuasive: each claim is one a
- * translation consultant could disagree with out loud, and the two products
- * are described by what they refuse to do as much as by what they do.
- *
- * Fully static — no data fetching, so it renders whether or not either API is
- * running.
+ * The figures are the measured results from README.md ("Measured
+ * performance"). The preview rows are the demo project's real ranked output
+ * from `pnpm db:seed` plus one run; if the seed or the checks change, these
+ * must change with them.
  */
 
 import Link from 'next/link';
+import type { CheckType } from '@koine/types';
+import { CheckBadge } from '@/components/Badge';
+import { CoverageCurve } from '@/components/CoverageCurve';
 import { SiteHeader } from '@/components/SiteHeader';
 import styles from './page.module.css';
+
+const DEMO_QUEUE: { ref: string; check: CheckType; message: string; score: number }[] = [
+  {
+    ref: 'MRK 1:6',
+    check: 'UNTRANSLATED',
+    message: 'Draft is identical to the source text.',
+    score: 0.98,
+  },
+  {
+    ref: 'MRK 1:34',
+    check: 'TERM_REJECTED',
+    message: 'Uses “hantu”, a rejected rendering of “spirit”.',
+    score: 0.95,
+  },
+  {
+    ref: 'MRK 1:5',
+    check: 'STRUCTURAL_OMISSION',
+    message: 'Much shorter than the rest of Mark.',
+    score: 0.87,
+  },
+  {
+    ref: 'MRK 2:9',
+    check: 'STRUCTURAL_OMISSION',
+    message: 'Much shorter than the rest of Mark.',
+    score: 0.86,
+  },
+];
+
+const DEMO_WEIGHTS = [0.98, 0.95, 0.8743, 0.8581, 0.85, 0.8149, 0.7625, 0.7625, 0.6795];
+
+const FIGURES = [
+  { value: '0.9–1.4%', label: 'False Positives', note: 'On four published Bibles' },
+  { value: '93%', label: 'Recall', note: '270 injected defects' },
+  { value: '100%', label: 'Precision at 100', note: 'Top of a 31k-verse queue' },
+  { value: '<1s', label: 'Per Bible', note: 'No GPU, no network' },
+];
 
 export default function LandingPage() {
   return (
@@ -20,115 +56,85 @@ export default function LandingPage() {
       <SiteHeader />
       <main id="main" className={styles.page}>
         <section className={styles.hero}>
-          <p className={styles.eyebrow}>Open tooling for low-resource Bible translation</p>
-          <h1 className={styles.headline}>
-            The hard part is not drafting. It is <em>checking</em>.
-          </h1>
-          <p className={styles.lede}>
-            A translation team can produce a draft of a gospel in months. Getting that draft
-            checked can take years, because checking requires a consultant who reads the source
-            languages, and there are far fewer of those than there are translation projects.{' '}
-            <strong>Drafts sit in queues waiting on scarce attention.</strong>
-          </p>
-          <p className={styles.lede}>
-            Koine is two tools aimed at that scarcity from opposite ends. Winnow decides what a
-            consultant should read first. Ford decides which existing translation a new project
-            should build from, and which words to collect before anyone starts. Neither replaces
-            the expert judgement; both try to spend it better.
-          </p>
+          <div className={styles.heroText}>
+            <p className={styles.eyebrow}>Bible Translation Checking</p>
+            <h1 className={styles.headline}>
+              Read the worst verses <em>first</em>.
+            </h1>
+            <p className={styles.lede}>
+              Drafts wait years for a consultant. Winnow ranks every verse by how likely it is
+              wrong, so a checker with ten hours spends them on the ten hours that matter.
+            </p>
+            <div className={styles.actions}>
+              <Link href="/winnow" className="btn btn--primary btn--lg">
+                Open Review Queue
+              </Link>
+              <Link href="/ford" className="btn btn--lg">
+                Rank Donors
+              </Link>
+            </div>
+          </div>
+
+          <div className={styles.preview} aria-label="Demo review queue, Mark 1–2">
+            <div className={styles.previewHead}>
+              <span>Demo · Mark 1–2</span>
+              <span className={styles.previewMono}>9 Findings</span>
+            </div>
+            <ol className={styles.previewList}>
+              {DEMO_QUEUE.map((row, index) => (
+                <li key={row.ref} className={index === 0 ? styles.previewActive : undefined}>
+                  <span className={styles.previewRef}>{row.ref}</span>
+                  <span className={styles.previewMsg}>{row.message}</span>
+                  <CheckBadge type={row.check} short />
+                  <span className={styles.previewScore}>{row.score.toFixed(2)}</span>
+                </li>
+              ))}
+            </ol>
+            <div className={styles.previewCurve}>
+              <CoverageCurve weights={DEMO_WEIGHTS} compact />
+            </div>
+          </div>
         </section>
 
-        <div className={styles.cards}>
-          <Link href="/winnow" className={styles.card}>
-            <div className={styles.cardHead}>
-              <h2 className={styles.cardName}>Winnow</h2>
-              <span className={styles.cardKind}>Review triage</span>
+        <section className={styles.figures} aria-label="Measured performance">
+          {FIGURES.map((figure) => (
+            <div key={figure.label} className={styles.figure}>
+              <strong>{figure.value}</strong>
+              <span className={styles.figureLabel}>{figure.label}</span>
+              <span className={styles.figureNote}>{figure.note}</span>
             </div>
-            <p className={styles.cardClaim}>
-              The product is the ordering, not the checks.
-            </p>
-            <p className={styles.cardBody}>
-              Seven deterministic checks read a draft against its source, its own key-term list,
-              and its own internal consistency. Each finding carries a calibrated score, and the
-              queue is sorted by it. A reviewer works top-down and stops when the hours run out,
-              having seen the worst of it.
-            </p>
-            <ul className={styles.cardList}>
-              <li>Ranked queue with per-check evidence a reviewer can argue with</li>
-              <li>Runs offline — only semantic drift needs the ML service</li>
-              <li>Parallel-passage checks a community reviewer can use without the source language</li>
-            </ul>
-            <span className={styles.cardGo}>Open the review queue →</span>
-          </Link>
+          ))}
+        </section>
 
-          <Link href="/ford" className={styles.card}>
-            <div className={styles.cardHead}>
-              <h2 className={styles.cardName}>Ford</h2>
-              <span className={styles.cardKind}>Donor ranking &amp; elicitation</span>
-            </div>
-            <p className={styles.cardClaim}>
-              Turn a decision made once, early, into a number with a visible breakdown.
-            </p>
-            <p className={styles.cardBody}>
-              Adapting from a closely related translation is the workhorse of low-resource
-              translation: it converts a zero-resource language into a one-hop-from-resourced
-              language. Which donor to adapt from is usually expert judgement, made at the start
-              and hard to revisit. Ford scores every candidate and shows its components.
-            </p>
-            <ul className={styles.cardList}>
-              <li>Five weighted components, each shown separately with its evidence count</li>
-              <li>A plain-language rationale, so a linguist argues with the reasoning</li>
-              <li>An elicitation plan ordered by marginal corpus coverage</li>
+        <section className={styles.products}>
+          <Link href="/winnow" className={styles.product}>
+            <span className={styles.productKind}>After Drafting</span>
+            <h2>Winnow</h2>
+            <p>Ranks findings from seven checks into one queue with a stop line.</p>
+            <ul>
+              <li>Paratext USFM import</li>
+              <li>Evidence on every finding</li>
+              <li>Keyboard review: j, k, a, d</li>
             </ul>
-            <span className={styles.cardGo}>Browse languages →</span>
+            <span className={styles.productGo}>Projects →</span>
           </Link>
-        </div>
-
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>What both tools assume</h2>
-          <div className={styles.claims}>
-            <article className={styles.claim}>
-              <h3>Ranking beats detection</h3>
-              <p>
-                A checker that finds every problem and presents them unsorted has moved the work,
-                not reduced it. Calibrating the scores matters more than adding more checks,
-                because a reviewer with limited hours reads from the top and stops. Winnow reports
-                how many findings cover 80% of the total weight, so the point of diminishing
-                returns is visible rather than guessed at.
-              </p>
-            </article>
-            <article className={styles.claim}>
-              <h3>A score nobody can question is useless</h3>
-              <p>
-                Every number in either product decomposes. A donor ranking shows its five
-                components and how many shared wordlist concepts it rests on; below twenty, Ford
-                shrinks the lexical term toward genealogy and says so. A finding shows the
-                evidence the check actually used. Disagreement should land on the reasoning.
-              </p>
-            </article>
-            <article className={styles.claim}>
-              <h3>The field has no GPU</h3>
-              <p>
-                Six of Winnow&rsquo;s seven checks are pure functions over text — no model, no
-                network, no database. The one check that needs the ML service returns nothing when
-                it is absent rather than guessing. Ford&rsquo;s ranking and its greedy elicitation
-                planner both run in milliseconds on a laptop.
-              </p>
-            </article>
-          </div>
+          <Link href="/ford" className={styles.product}>
+            <span className={styles.productKind}>Before Drafting</span>
+            <h2>Ford</h2>
+            <p>Ranks which existing Bible to adapt from, and which words to collect first.</p>
+            <ul>
+              <li>Five scored components, shown apart</li>
+              <li>Confidence shrinks on thin evidence</li>
+              <li>Elicitation plan by corpus coverage</li>
+            </ul>
+            <span className={styles.productGo}>Languages →</span>
+          </Link>
         </section>
 
         <footer className={styles.footnote}>
           <p>
-            The demo project is a constructed Malay-like register written for this repository with
-            nine deliberately planted defects, one per check. It is not scripture and no
-            translation decision should rest on it. The point is that the checks measure internal
-            consistency, which an invented but disciplined register demonstrates honestly.
-          </p>
-          <p>
-            This dashboard reads two services: <code>NEXT_PUBLIC_WINNOW_API_URL</code> and{' '}
-            <code>NEXT_PUBLIC_FORD_API_URL</code>. Either can be down without affecting the other,
-            and each page says so plainly when it is.
+            Figures from the eBible corpus with English as source; Swahili, Tagalog and Spanish held
+            out. The demo is a constructed register with nine planted defects, not scripture.
           </p>
         </footer>
       </main>

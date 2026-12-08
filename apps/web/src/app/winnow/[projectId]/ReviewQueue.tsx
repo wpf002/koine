@@ -27,14 +27,18 @@ import { request, WINNOW } from '@/lib/api';
 import {
   normalizeFinding,
   readCursor,
+  type ProjectMap,
   type ProjectStats,
   type QueueFinding,
   type RawQueueFinding,
 } from '@/lib/contracts';
-import { CHECK_META, integer, percent, SEVERITY_LABEL, STATUS_LABEL } from '@/lib/domain';
+import { CHECK_META, integer, SEVERITY_LABEL, STATUS_LABEL } from '@/lib/domain';
 import { cx } from '@/lib/cx';
 import { CheckBadge, SeverityBadge, StatusBadge } from '@/components/Badge';
+import { BookMap, type MapVerse } from '@/components/BookMap';
+import { CoverageCurve } from '@/components/CoverageCurve';
 import { EmptyState } from '@/components/EmptyState';
+import { RunChecksButton } from '@/components/RunChecksButton';
 import { Evidence } from './Evidence';
 import styles from './ReviewQueue.module.css';
 
@@ -70,6 +74,7 @@ export interface ReviewQueueProps {
   /** Total findings on the server, which may exceed the loaded page. */
   totalFindings: number | null;
   stats: ProjectStats | null;
+  map: ProjectMap | null;
 }
 
 export function ReviewQueue(props: ReviewQueueProps) {
@@ -116,17 +121,19 @@ export function ReviewQueue(props: ReviewQueueProps) {
   // --- Derived list -------------------------------------------------------
 
   const visible = useMemo(() => {
-    return findings
-      .filter((finding) => {
-        if (filters.checkType !== 'ALL' && finding.checkType !== filters.checkType) return false;
-        if (filters.severity !== 'ALL' && finding.severity !== filters.severity) return false;
-        if (filters.status !== 'ALL' && finding.status !== filters.status) return false;
-        if (finding.score < filters.minScore) return false;
-        return true;
-      })
-      // The API returns ranked order, but pages arrive separately and later
-      // pages contain lower scores, so the accumulated set is re-sorted.
-      .sort((a, b) => b.score - a.score || a.verse.ref.localeCompare(b.verse.ref));
+    return (
+      findings
+        .filter((finding) => {
+          if (filters.checkType !== 'ALL' && finding.checkType !== filters.checkType) return false;
+          if (filters.severity !== 'ALL' && finding.severity !== filters.severity) return false;
+          if (filters.status !== 'ALL' && finding.status !== filters.status) return false;
+          if (finding.score < filters.minScore) return false;
+          return true;
+        })
+        // The API returns ranked order, but pages arrive separately and later
+        // pages contain lower scores, so the accumulated set is re-sorted.
+        .sort((a, b) => b.score - a.score || a.verse.ref.localeCompare(b.verse.ref))
+    );
   }, [findings, filters]);
 
   const selected = useMemo(
@@ -172,49 +179,44 @@ export function ReviewQueue(props: ReviewQueueProps) {
     [visible],
   );
 
-  const setStatus = useCallback(
-    async (finding: QueueFinding, status: FindingStatus) => {
-      const previous = finding.status;
-      if (previous === status) return;
+  const setStatus = useCallback(async (finding: QueueFinding, status: FindingStatus) => {
+    const previous = finding.status;
+    if (previous === status) return;
 
-      // Optimistic: the row updates immediately and reverts only if the PATCH
-      // actually fails. At queue speed a spinner per action is unusable.
+    // Optimistic: the row updates immediately and reverts only if the PATCH
+    // actually fails. At queue speed a spinner per action is unusable.
+    setFindings((list) =>
+      list.map((item) =>
+        item.id === finding.id ? { ...item, status, reviewedAt: new Date().toISOString() } : item,
+      ),
+    );
+    setPending((current) => new Set(current).add(finding.id));
+    setAnnouncement(`${finding.verse.ref} marked ${STATUS_LABEL[status].toLowerCase()}`);
+
+    const result = await request(WINNOW, `/v1/findings/${finding.id}`, {
+      method: 'PATCH',
+      body: { status },
+    });
+
+    setPending((current) => {
+      const next = new Set(current);
+      next.delete(finding.id);
+      return next;
+    });
+
+    if (!result.ok) {
       setFindings((list) =>
         list.map((item) =>
           item.id === finding.id
-            ? { ...item, status, reviewedAt: new Date().toISOString() }
+            ? { ...item, status: previous, reviewedAt: finding.reviewedAt }
             : item,
         ),
       );
-      setPending((current) => new Set(current).add(finding.id));
-      setAnnouncement(`${finding.verse.ref} marked ${STATUS_LABEL[status].toLowerCase()}`);
-
-      const result = await request(WINNOW, `/v1/findings/${finding.id}`, {
-        method: 'PATCH',
-        body: { status },
-      });
-
-      setPending((current) => {
-        const next = new Set(current);
-        next.delete(finding.id);
-        return next;
-      });
-
-      if (!result.ok) {
-        setFindings((list) =>
-          list.map((item) =>
-            item.id === finding.id
-              ? { ...item, status: previous, reviewedAt: finding.reviewedAt }
-              : item,
-          ),
-        );
-        setError(
-          `Could not save ${finding.verse.ref}: ${result.problem.message} The change was undone.`,
-        );
-      }
-    },
-    [],
-  );
+      setError(
+        `Could not save ${finding.verse.ref}: ${result.problem.message} The change was undone.`,
+      );
+    }
+  }, []);
 
   const resolveAndAdvance = useCallback(
     (status: FindingStatus) => {
@@ -307,15 +309,16 @@ export function ReviewQueue(props: ReviewQueueProps) {
 
   // --- Progress -----------------------------------------------------------
 
-  const totals = props.stats?.totals;
-  const totalFindings =
-    totals?.findings ?? props.totalFindings ?? (findings.length > 0 ? findings.length : 0);
+  const totalFindings = props.stats?.totalFindings ?? props.totalFindings ?? findings.length;
 
-  const serverResolved =
-    (totals?.reviewed ?? 0) + (totals?.dismissed ?? 0) + (totals?.fixed ?? 0);
+  // The server's resolved count when the run was loaded, plus the net change
+  // this session, so the readout is right even when only part is loaded.
+  const serverResolved = props.stats
+    ? props.stats.byStatus
+        .filter((row) => isResolved(row.status))
+        .reduce((sum, row) => sum + row.count, 0)
+    : null;
 
-  // Net change made in this session, so the readout stays correct even though
-  // only part of the queue is loaded.
   const sessionDelta = useMemo(() => {
     let delta = 0;
     for (const finding of findings) {
@@ -330,18 +333,39 @@ export function ReviewQueue(props: ReviewQueueProps) {
     0,
     Math.min(
       totalFindings,
-      totals === undefined || totals === null
+      serverResolved === null
         ? findings.filter((finding) => isResolved(finding.status)).length
         : serverResolved + sessionDelta,
     ),
   );
 
-  const versesToReview80 = props.stats?.versesToReview80 ?? null;
-  const progressRatio = totalFindings > 0 ? resolvedCount / totalFindings : 0;
-  const markRatio =
-    versesToReview80 !== null && totalFindings > 0
-      ? Math.min(1, versesToReview80 / totalFindings)
-      : null;
+  // Verse-level state for the curve and map: a verse is open while any of its
+  // loaded findings is open. Verses with no loaded finding keep the state the
+  // server reported.
+  const mapVerses: MapVerse[] = useMemo(() => {
+    if (!props.map) return [];
+    const openByVerse = new Map<string, boolean>();
+    for (const finding of findings) {
+      const open = finding.status === 'OPEN';
+      openByVerse.set(finding.verseId, (openByVerse.get(finding.verseId) ?? false) || open);
+    }
+    return props.map.flagged.map((verse) => ({
+      ...verse,
+      open: openByVerse.get(verse.verseId) ?? verse.open,
+    }));
+  }, [props.map, findings]);
+
+  const selectVerse = useCallback(
+    (verseId: string) => {
+      const target = findings
+        .filter((finding) => finding.verseId === verseId)
+        .sort((a, b) => b.score - a.score)[0];
+      if (!target) return;
+      setFilters(DEFAULT_FILTERS);
+      setSelectedId(target.id);
+    },
+    [findings],
+  );
 
   const filtersActive =
     filters.checkType !== 'ALL' ||
@@ -364,15 +388,11 @@ export function ReviewQueue(props: ReviewQueueProps) {
         </div>
 
         <div className={styles.progress}>
-          <div className={styles.progressText}>
-            <span className={styles.progressCount}>
-              {integer(resolvedCount)} / {integer(totalFindings)}
-            </span>{' '}
-            reviewed
-            <br />
-            {percent(progressRatio)} of the queue
-          </div>
-
+          <span className={styles.progressCount}>
+            {integer(resolvedCount)}
+            <span className={styles.progressOf}> / {integer(totalFindings)}</span>
+          </span>
+          <span className={styles.progressLabel}>Reviewed</span>
           <div
             className={styles.bar}
             role="progressbar"
@@ -381,38 +401,49 @@ export function ReviewQueue(props: ReviewQueueProps) {
             aria-valuenow={resolvedCount}
             aria-label="Findings reviewed"
           >
-            <div className={styles.barFill} style={{ width: `${progressRatio * 100}%` }} />
-            {markRatio !== null && (
-              <div
-                className={styles.barMark}
-                style={{ left: `${markRatio * 100}%` }}
-                title="80% of total priority weight"
-              />
-            )}
+            <div
+              className={styles.barFill}
+              style={{
+                transform: `scaleX(${totalFindings > 0 ? resolvedCount / totalFindings : 0})`,
+              }}
+            />
           </div>
-
-          {versesToReview80 !== null && totalFindings > 0 && (
-            <p className={styles.coverageNote}>
-              {/*
-                The single most useful number on the screen: it tells a
-                consultant where the returns fall off, which is the entire
-                justification for ranking the queue rather than listing it.
-              */}
-              Reviewing <strong>{integer(versesToReview80)}</strong> of {integer(totalFindings)}{' '}
-              findings covers 80% of the weight.
-            </p>
-          )}
         </div>
 
-        <button
-          type="button"
-          className={styles.help}
-          onClick={() => setShowShortcuts(true)}
-          aria-haspopup="dialog"
-        >
-          Shortcuts <kbd className={styles.kbd}>?</kbd>
-        </button>
+        <div className={styles.toolbarActions}>
+          <button
+            type="button"
+            className="btn btn--quiet"
+            onClick={() => setShowShortcuts(true)}
+            aria-haspopup="dialog"
+          >
+            Shortcuts <kbd className={styles.kbd}>?</kbd>
+          </button>
+          <RunChecksButton projectId={props.projectId} hasRun={props.stats?.runId != null} />
+        </div>
       </div>
+
+      {props.map && props.map.flagged.length > 0 && (
+        <section className={styles.overview} aria-label="Coverage and book map">
+          <div className={styles.overviewCurve}>
+            <h2 className={styles.overviewTitle}>Coverage</h2>
+            <CoverageCurve
+              weights={mapVerses.map((verse) => verse.confidence)}
+              read={mapVerses.map((verse) => !verse.open)}
+              compact
+            />
+          </div>
+          <div className={styles.overviewMap}>
+            <h2 className={styles.overviewTitle}>Map</h2>
+            <BookMap
+              books={props.map.books}
+              verses={mapVerses}
+              selectedVerseId={selected?.verseId ?? null}
+              onSelect={selectVerse}
+            />
+          </div>
+        </section>
+      )}
 
       {error && (
         <div className={styles.banner} role="alert">
@@ -610,7 +641,7 @@ export function ReviewQueue(props: ReviewQueueProps) {
         <Hint keys={['a']} label="mark reviewed" />
         <Hint keys={['d']} label="dismiss" />
         <Hint keys={['?']} label="all shortcuts" />
-        <span style={{ marginLeft: 'auto' }}>Actions advance to the next finding.</span>
+        <span className={styles.hintNote}>Actions advance to the next finding.</span>
       </div>
 
       {/* Announcements for keyboard actions; the visual change is the row itself. */}
@@ -677,10 +708,7 @@ function Detail({
           {verse.backTrans ? (
             <p className={styles.textBody}>{verse.backTrans}</p>
           ) : (
-            <p className={styles.textMissing}>
-              None produced. Only the semantic-drift check needs one; every other check works
-              without it.
-            </p>
+            <p className={styles.textMissing}>None</p>
           )}
         </section>
       </div>
@@ -698,7 +726,7 @@ function Detail({
           onClick={() => onStatus('REVIEWED')}
           disabled={pending}
         >
-          Mark reviewed <kbd className={styles.kbd}>a</kbd>
+          Mark Reviewed <kbd className={styles.kbd}>a</kbd>
         </button>
         <button
           type="button"
@@ -722,9 +750,7 @@ function Detail({
             Reopen
           </button>
         )}
-        <span className={styles.actionNote}>
-          {pending ? 'Saving…' : 'Saved as you go. No submit step.'}
-        </span>
+        <span className={styles.actionNote}>{pending ? 'Saving…' : 'Saved'}</span>
       </div>
     </article>
   );
@@ -766,11 +792,7 @@ function ShortcutOverlay({ onClose }: { onClose: () => void }) {
   }, []);
 
   return (
-    <div
-      className={styles.overlayBackdrop}
-      onClick={onClose}
-      role="presentation"
-    >
+    <div className={styles.overlayBackdrop} onClick={onClose} role="presentation">
       <div
         className={styles.overlay}
         role="dialog"
@@ -779,7 +801,7 @@ function ShortcutOverlay({ onClose }: { onClose: () => void }) {
         onClick={(event) => event.stopPropagation()}
       >
         <h2 className={styles.overlayTitle} id="shortcut-title">
-          Keyboard shortcuts
+          Keyboard Shortcuts
         </h2>
         <dl className={styles.shortcutList}>
           {SHORTCUTS.map((shortcut) => (

@@ -4,7 +4,7 @@ Open tooling for Bible translation into languages that don't have one yet. Two p
 
 ## Status
 
-v0.1, pre-alpha. Both engines are implemented, tested, and **measured against four real published translations** from the eBible corpus. The APIs and dashboard are built but have not been exercised against a live database. See [Measured performance](#measured-performance) and [What is and isn't verified](#what-is-and-isnt-verified).
+v0.1, pre-alpha. Both engines are implemented, tested, and **measured against four real published translations** from the eBible corpus. Both APIs and the dashboard run against a live Postgres. See [Measured performance](#measured-performance) and [What is and isn't verified](#what-is-and-isnt-verified).
 
 ## Why
 
@@ -12,23 +12,23 @@ As of mid-2026 there are [535 languages](https://www.wycliffe.org/progress) wher
 
 **Checking, not drafting.** Wycliffe's own [reassessment of consultancy](https://wycliffe.net/2025/04/20/rethinking-bible-translation-consultancy/) says drafts "sit for months or even years in a long queue waiting to be accuracy-checked," because projects depend on a single consultant and consultants take many years to certify. Their proposed fix is to distribute checking to experienced translators and community leaders. Those reviewers need software that carries what a consultant carries in their head. **Winnow** is that: it does not judge a translation, it ranks what to look at, so a reviewer can work top-down and stop when their hours run out having seen the worst of it.
 
-**Parallel data, not grammar.** A [2024 study](https://arxiv.org/html/2409.19151v2) tested whether LLMs can learn a language from a grammar book. They can't. All the gain came from the parallel sentences and wordlists inside the book; full grammatical description scored *worse* than the parallel examples alone, by up to 7 CHRF++. Performance tracked vocabulary coverage from parallel data and nothing else. So the remaining languages are hard because they have no parallel text, and the two moves that work are adapting from a related language and collecting the right words first. **Ford** does both: it ranks candidate donor languages with a visible breakdown, and it plans elicitation as a coverage problem.
+**Parallel data, not grammar.** A [2024 study](https://arxiv.org/html/2409.19151v2) tested whether LLMs can learn a language from a grammar book. They can't. All the gain came from the parallel sentences and wordlists inside the book; full grammatical description scored _worse_ than the parallel examples alone, by up to 7 CHRF++. Performance tracked vocabulary coverage from parallel data and nothing else. So the remaining languages are hard because they have no parallel text, and the two moves that work are adapting from a related language and collecting the right words first. **Ford** does both: it ranks candidate donor languages with a visible breakdown, and it plans elicitation as a coverage problem.
 
 Neither product needs the target language to have any digital text, which is the constraint that makes these languages hard in the first place.
 
 ## Stack
 
-| Layer | Choice |
-|---|---|
-| Language | TypeScript (strict) |
-| Package manager | pnpm |
-| Monorepo | Turborepo |
-| Web | Next.js 16 (App Router), React 19 |
-| API | Fastify 5 |
-| ORM | Prisma 7 + `@prisma/adapter-pg` |
-| Database | Postgres 16 |
-| ML service | Python 3.11 + FastAPI |
-| Hosting | Railway |
+| Layer           | Choice                            |
+| --------------- | --------------------------------- |
+| Language        | TypeScript (strict)               |
+| Package manager | pnpm                              |
+| Monorepo        | Turborepo                         |
+| Web             | Next.js 16 (App Router), React 19 |
+| API             | Fastify 5                         |
+| ORM             | Prisma 7 + `@prisma/adapter-pg`   |
+| Database        | Postgres 16                       |
+| ML service      | Python 3.11 + FastAPI             |
+| Hosting         | Railway                           |
 
 ## Local setup
 
@@ -63,25 +63,27 @@ curl "localhost:3001/v1/projects/<id>/queue?limit=10"
 curl localhost:3002/v1/languages/kvr/donors
 ```
 
-Or open http://localhost:3000/winnow and work the queue with `j`/`k`/`a`/`d`.
+Or open http://localhost:3000/winnow, press Run Checks, and work the queue with `j`/`k`/`a`/`d`.
+
+To check your own draft, open http://localhost:3000/winnow/new and drop in two USFM exports from Paratext: the source the team translated from, and the draft. The import pairs them by reference, keeps every source verse, and runs the checks. Over HTTP it is `POST /v1/projects` with `name`, `targetIso`, `sourceLabel`, `sourceUsfm` and `draftUsfm`.
 
 ## Environment variables
 
-| Name | Required | Where to get it |
-|---|---|---|
-| `DATABASE_URL` | yes | Local Postgres, or the Railway Postgres plugin |
-| `WINNOW_PORT` | no | Defaults to 3001 |
-| `WINNOW_HOST` | no | Defaults to 0.0.0.0 |
-| `FORD_PORT` | no | Defaults to 3002 |
-| `FORD_HOST` | no | Defaults to 0.0.0.0 |
-| `ML_SERVICE_URL` | no | Defaults to http://localhost:8000. Unreachable is handled |
-| `ML_PORT` | no | Defaults to 8000 |
-| `KOINE_EMBEDDING_MODEL` | no | `hashing-fallback` (default, no download) or a sentence-transformers model id such as `sentence-transformers/LaBSE` |
-| `NEXT_PUBLIC_WINNOW_API_URL` | no | Inlined at build time, so changing it needs a rebuild |
-| `NEXT_PUBLIC_FORD_API_URL` | no | Same |
-| `WEB_ORIGIN` | no | CORS origin, defaults to http://localhost:3000 |
-| `LOG_LEVEL` | no | `debug` turns on Prisma query logging |
-| `KOINE_DATA_DIR` | no | Where the eBible corpus caches. Gitignored |
+| Name                         | Required | Where to get it                                                                                                     |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | Local Postgres, or the Railway Postgres plugin                                                                      |
+| `WINNOW_PORT`                | no       | Defaults to 3001                                                                                                    |
+| `WINNOW_HOST`                | no       | Defaults to 0.0.0.0                                                                                                 |
+| `FORD_PORT`                  | no       | Defaults to 3002                                                                                                    |
+| `FORD_HOST`                  | no       | Defaults to 0.0.0.0                                                                                                 |
+| `ML_SERVICE_URL`             | no       | Defaults to http://localhost:8000. Unreachable is handled                                                           |
+| `ML_PORT`                    | no       | Defaults to 8000                                                                                                    |
+| `KOINE_EMBEDDING_MODEL`      | no       | `hashing-fallback` (default, no download) or a sentence-transformers model id such as `sentence-transformers/LaBSE` |
+| `NEXT_PUBLIC_WINNOW_API_URL` | no       | Inlined at build time, so changing it needs a rebuild                                                               |
+| `NEXT_PUBLIC_FORD_API_URL`   | no       | Same                                                                                                                |
+| `WEB_ORIGIN`                 | no       | CORS origin, defaults to http://localhost:3000                                                                      |
+| `LOG_LEVEL`                  | no       | `debug` turns on Prisma query logging                                                                               |
+| `KOINE_DATA_DIR`             | no       | Where the eBible corpus caches. Gitignored                                                                          |
 
 ## Project structure
 
@@ -105,15 +107,15 @@ Both product engines are pure functions over plain types. They import no databas
 
 Seven checks run over a project. Six are deterministic and need no model:
 
-| Check | What it catches |
-|---|---|
-| `TERM_INCONSISTENCY` | Source uses a key term, draft uses none of the approved renderings |
-| `TERM_REJECTED` | Draft uses a rendering the team explicitly rejected |
-| `STRUCTURAL_OMISSION` / `_ADDITION` | Draft-to-source token ratio far from the project's own median |
-| `UNTRANSLATED` | Draft is still the source text |
-| `ENCODING` | Mojibake, control characters, unexpected script mixing |
-| `PARALLEL_PASSAGE_MISMATCH` | Source repeats itself, draft doesn't |
-| `SEMANTIC_DRIFT` | Back-translation diverges from the source (needs the ML service) |
+| Check                               | What it catches                                                    |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `TERM_INCONSISTENCY`                | Source uses a key term, draft uses none of the approved renderings |
+| `TERM_REJECTED`                     | Draft uses a rendering the team explicitly rejected                |
+| `STRUCTURAL_OMISSION` / `_ADDITION` | Draft-to-source token ratio far from the project's own median      |
+| `UNTRANSLATED`                      | Draft is still the source text                                     |
+| `ENCODING`                          | Mojibake, control characters, unexpected script mixing             |
+| `PARALLEL_PASSAGE_MISMATCH`         | Source repeats itself, draft doesn't                               |
+| `SEMANTIC_DRIFT`                    | Back-translation diverges from the source (needs the ML service)   |
 
 Two decisions matter more than the check list:
 
@@ -131,35 +133,35 @@ Measured against the eBible corpus with English (`eng-engwebp`) as source. Indon
 
 **False positive load.** Every finding on a published, consultant-checked translation is a candidate false positive. The rate is what decides whether a queue is usable.
 
-| Target | Verses | Findings | Rate |
-|---|---|---|---|
-| Indonesian (diagnosed) | 15,826 | 167 | 1.06% |
-| Swahili (held out) | 30,959 | 280 | 0.90% |
-| Tagalog (held out) | 30,958 | 428 | 1.38% |
-| Spanish (held out) | 30,958 | 429 | 1.39% |
+| Target                 | Verses | Findings | Rate  |
+| ---------------------- | ------ | -------- | ----- |
+| Indonesian (diagnosed) | 15,826 | 167      | 1.06% |
+| Swahili (held out)     | 30,959 | 280      | 0.90% |
+| Tagalog (held out)     | 30,958 | 428      | 1.38% |
+| Spanish (held out)     | 30,958 | 429      | 1.39% |
 
 The first version of this engine flagged **9.93%** of the Indonesian translation. Three defects accounted for it, each fixed and each documented at its call site: the corpus loader read the `<range>` bridged-verse sentinel as verse text; the structural check used one global ratio baseline when per-book medians span 0.80 to 1.48; and it tested a right-skewed ratio with a symmetric band.
 
 **Recall against injected defects.** Spanish, held out, with 270 defects injected at known references.
 
-| Injected type | Recall | Correctly classified |
-|---|---|---|
-| `ENCODING` | 50/50 | 50/50 |
-| `STRUCTURAL_OMISSION` | 50/50 | 50/50 |
-| `TERM_INCONSISTENCY` | 50/50 | 50/50 |
-| `UNTRANSLATED` | 50/50 | 50/50 |
-| `STRUCTURAL_ADDITION` | 43/50 | 43/50 |
-| `PARALLEL_PASSAGE_MISMATCH` | 8/20 | 8/20 |
-| **Overall** | **251/270 (93.0%)** | |
+| Injected type               | Recall              | Correctly classified |
+| --------------------------- | ------------------- | -------------------- |
+| `ENCODING`                  | 50/50               | 50/50                |
+| `STRUCTURAL_OMISSION`       | 50/50               | 50/50                |
+| `TERM_INCONSISTENCY`        | 50/50               | 50/50                |
+| `UNTRANSLATED`              | 50/50               | 50/50                |
+| `STRUCTURAL_ADDITION`       | 43/50               | 43/50                |
+| `PARALLEL_PASSAGE_MISMATCH` | 8/20                | 8/20                 |
+| **Overall**                 | **251/270 (93.0%)** |                      |
 
 **Queue quality.** This is the number the product lives on, since a reviewer works top-down and stops. Deterministic checks only:
 
 | Queue depth | Recall | Precision |
-|---|---|---|
-| 50 | 22.7% | 100% |
-| 100 | 45.5% | 100% |
-| 200 | 73.6% | 81.0% |
-| 300 | 81.4% | 59.7% |
+| ----------- | ------ | --------- |
+| 50          | 22.7%  | 100%      |
+| 100         | 45.5%  | 100%      |
+| 200         | 73.6%  | 81.0%     |
+| 300         | 81.4%  | 59.7%     |
 
 A reviewer reading 200 findings out of 30,958 verses sees 74% of the defects, and 4 in 5 of what they read is real.
 
@@ -167,7 +169,7 @@ A reviewer reading 200 findings out of 30,958 verses sees 74% of the defects, an
 
 The cause is not bad terms. Every derived term scored above 0.87 consistency; `israel` scored 0.981 over 2,297 occurrences and still produced 44 findings, because 2% legitimate variation at that frequency is dozens of verses. Scoring a miss by the term's overall consistency therefore puts expected tail variation near the top of the queue.
 
-The fix is a product decision, not a threshold: a term with 44 unmatched verses should be **one** finding that says "review how you render *brothers*", pointing at a list, rather than 44 queue entries competing with real defects. That needs a finding that can reference many verses, so it is not done yet. Until it is, Winnow is only as good as a team-authored term list, and a machine-derived list makes it worse than running without one.
+The fix is a product decision, not a threshold: a term with 44 unmatched verses should be **one** finding that says "review how you render _brothers_", pointing at a list, rather than 44 queue entries competing with real defects. That needs a finding that can reference many verses, so it is not done yet. Until it is, Winnow is only as good as a team-authored term list, and a machine-derived list makes it worse than running without one.
 
 ## How Ford scores
 
@@ -192,17 +194,20 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 134 TypeScript tests and 34 Python tests pass
+- 161 TypeScript tests and 34 Python tests pass, including integration tests of the import and map routes against Postgres
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
 - `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16: 9 tables, 16 indexes, 10 foreign keys
 - Both engines run against the seed fixtures loaded into that Postgres and read back out: all 9 planted defects detected, zero false positives, and donor rankings that put Malay and Indonesian at the top for Minangkabau and Swahili and Amharic at the bottom
 - The corpus loader fetches live from eBible and the check engine runs over four real published translations, 108,701 verses in total, in under a second per translation. See [Measured performance](#measured-performance)
+- `prisma generate` and `prisma migrate` run against Postgres 16; the initial migration is in `packages/db/prisma/migrations`
+- Both APIs run against the seeded database and every route returns the shape the dashboard reads
+- `pnpm lint` parses TypeScript and passes across every package
 
 Not verified:
 
-- `prisma generate` and `prisma migrate` have never run. The sandbox this was built in blocks Prisma's engine host, so the generated client does not exist and anything importing it does not typecheck yet. Run `pnpm db:generate` first.
-- Consequently both Fastify APIs are typecheck-verified against a stand-in client, not run. Their Prisma `select` shapes and enum usage are unconfirmed against the real generated types.
+- USFM import is tested with hand-written USFM and an 8,100-verse synthetic export (0.7 s to import, 49 ms to run checks). It has not been run on a real Paratext export, whose markup is richer.
+- The dashboard has no automated UI tests. It was checked by hand in a browser at desktop and phone widths, light and dark.
 - Ford has only ever been run against 14 seeded languages. Nothing establishes that its donor rankings agree with an expert's.
 - No human reviewer has judged a Winnow queue. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
 

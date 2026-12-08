@@ -4,13 +4,97 @@
  */
 
 import { prisma } from '@koine/db';
+import { pairDocuments, parseUsfmDocument } from '@koine/usfm/document';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { notFound } from '../lib/errors.js';
+import { badRequest, notFound } from '../lib/errors.js';
 
 const IdParams = z.object({ id: z.string().min(1) });
 
+/**
+ * A full Bible in USFM is 4 to 5 MB per side. 24 MB covers a source and a draft
+ * with headroom for heavy markup, and stays far below what would let one
+ * request exhaust the process.
+ */
+const IMPORT_BODY_LIMIT_BYTES = 24 * 1024 * 1024;
+const VERSE_INSERT_CHUNK = 5_000;
+const IMPORT_TIMEOUT_MS = 120_000;
+const MAX_NAME_LENGTH = 120;
+
+const ImportBody = z
+  .object({
+    name: z.string().trim().min(1).max(MAX_NAME_LENGTH),
+    targetIso: z
+      .string()
+      .trim()
+      .regex(/^[a-z]{3}$/, 'Use a three-letter ISO 639-3 code.'),
+    sourceLabel: z.string().trim().min(1).max(MAX_NAME_LENGTH),
+    sourceUsfm: z.string().min(1),
+    draftUsfm: z.string().min(1),
+  })
+  .strict();
+
 export const projectRoutes: FastifyPluginAsync = async (app) => {
+  app.post('/v1/projects', { bodyLimit: IMPORT_BODY_LIMIT_BYTES }, async (request, reply) => {
+    const body = ImportBody.parse(request.body);
+
+    const language = await prisma.language.findUnique({
+      where: { iso: body.targetIso },
+      select: { id: true },
+    });
+    if (!language) throw badRequest(`No language with ISO code "${body.targetIso}".`);
+
+    const source = parseUsfmDocument(body.sourceUsfm);
+    const draft = parseUsfmDocument(body.draftUsfm);
+    if (source.verses.length === 0) {
+      throw badRequest(
+        'The source file has no verses. Check it is a USFM export.',
+        source.warnings,
+      );
+    }
+    const paired = pairDocuments(source.verses, draft.verses);
+    const draftedCount = paired.verses.filter((verse) => verse.draft !== null).length;
+    if (draftedCount === 0) {
+      throw badRequest(
+        'No draft verse matched a source verse. Check both files cover the same books.',
+      );
+    }
+
+    const project = await prisma.$transaction(
+      async (tx) => {
+        const created = await tx.project.create({
+          data: { name: body.name, sourceLabel: body.sourceLabel, targetLangId: language.id },
+          select: { id: true },
+        });
+        for (let start = 0; start < paired.verses.length; start += VERSE_INSERT_CHUNK) {
+          await tx.verse.createMany({
+            data: paired.verses.slice(start, start + VERSE_INSERT_CHUNK).map((verse) => ({
+              projectId: created.id,
+              ref: verse.ref,
+              book: verse.book,
+              chapter: verse.chapter,
+              verse: verse.verse,
+              ordinal: verse.ordinal,
+              source: verse.source,
+              draft: verse.draft,
+            })),
+          });
+        }
+        return created;
+      },
+      { timeout: IMPORT_TIMEOUT_MS },
+    );
+
+    reply.code(201);
+    return {
+      id: project.id,
+      verseCount: paired.verses.length,
+      draftedCount,
+      draftOnly: paired.draftOnly.length,
+      warnings: [...source.warnings, ...draft.warnings],
+    };
+  });
+
   app.get('/v1/projects', async () => {
     // The latest run is fetched as a `take: 1` relation rather than a second
     // query per project: Prisma issues one extra statement for the whole page,
@@ -42,6 +126,18 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
       },
     });
 
+    // Open counts per latest run, one grouped query for the whole page.
+    const latestRunIds = projects.flatMap((project) => project.runs.map((run) => run.id));
+    const openByRun = new Map(
+      (
+        await prisma.finding.groupBy({
+          by: ['runId'],
+          where: { runId: { in: latestRunIds }, status: 'OPEN' },
+          _count: { _all: true },
+        })
+      ).map((row) => [row.runId, row._count._all]),
+    );
+
     return {
       items: projects.map((project) => {
         const latest = project.runs[0] ?? null;
@@ -63,6 +159,7 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
                   checksRun: latest.checksRun,
                   verseCount: latest.verseCount,
                   findingCount: latest._count.findings,
+                  openCount: openByRun.get(latest.id) ?? 0,
                   startedAt: latest.startedAt,
                   finishedAt: latest.finishedAt,
                   error: latest.error,

@@ -15,6 +15,8 @@ const LINKS = [
   { href: '/ford', label: 'Ford' },
 ] as const;
 
+const SOURCE_URL = 'https://github.com/wpf002/koine';
+
 export function SiteHeader({ wide = false }: { wide?: boolean }) {
   const pathname = usePathname();
 
@@ -22,7 +24,10 @@ export function SiteHeader({ wide = false }: { wide?: boolean }) {
     <header className={cx(styles.header, wide && styles.wide)}>
       <div className={styles.inner}>
         <Link href="/" className={styles.brand}>
-          <span className={styles.mark}>◆</span> Koine
+          <span className={styles.mark} aria-hidden="true">
+            κ
+          </span>
+          Koine
         </Link>
         <nav className={styles.nav} aria-label="Products">
           {LINKS.map((link) => {
@@ -38,6 +43,9 @@ export function SiteHeader({ wide = false }: { wide?: boolean }) {
               </Link>
             );
           })}
+          <a href={SOURCE_URL} className={styles.source}>
+            Source
+          </a>
         </nav>
       </div>
     </header>

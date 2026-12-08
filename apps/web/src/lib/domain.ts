@@ -169,17 +169,16 @@ export function formatTimestamp(iso: string | null | undefined): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date);
+  return `${absolute} (${relativeTime(date)})`;
+}
 
-  const deltaMs = date.getTime() - Date.now();
-  const minutes = Math.round(deltaMs / 60_000);
+/** "3 hours ago" alone, for rows where the absolute date is noise. */
+export function relativeTime(date: Date): string {
+  const minutes = Math.round((date.getTime() - Date.now()) / 60_000);
   const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
-  let hint: string;
-  if (Math.abs(minutes) < 60) hint = relative.format(minutes, 'minute');
-  else if (Math.abs(minutes) < 60 * 24) hint = relative.format(Math.round(minutes / 60), 'hour');
-  else hint = relative.format(Math.round(minutes / (60 * 24)), 'day');
-
-  return `${absolute} (${hint})`;
+  if (Math.abs(minutes) < 60) return relative.format(minutes, 'minute');
+  if (Math.abs(minutes) < 60 * 24) return relative.format(Math.round(minutes / 60), 'hour');
+  return relative.format(Math.round(minutes / (60 * 24)), 'day');
 }
 
 // ---------------------------------------------------------------------------
@@ -209,7 +208,9 @@ export function evBoolean(evidence: Record<string, unknown>, key: string): boole
 
 export function evStringArray(evidence: Record<string, unknown>, key: string): string[] {
   const value = evidence[key];
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
 }
 
 /** Encoding evidence is a list of `{ kind, ... }` records. */
@@ -218,7 +219,9 @@ export function evIssueKinds(evidence: Record<string, unknown>, key: string): st
   if (!Array.isArray(value)) return [];
   return value
     .map((item) =>
-      typeof item === 'object' && item !== null && typeof (item as { kind?: unknown }).kind === 'string'
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as { kind?: unknown }).kind === 'string'
         ? (item as { kind: string }).kind
         : null,
     )

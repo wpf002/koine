@@ -8,8 +8,9 @@
  *   queue   — required. Without it there is nothing to review, so a failure
  *             here replaces the screen with the service panel.
  *   project — degraded. A missing name costs a heading, not the screen.
- *   stats   — degraded. Losing it costs the progress denominator and the
- *             80%-weight figure; the queue itself still works.
+ *   stats   — degraded. Losing it costs the progress denominator; the
+ *             queue itself still works.
+ *   map     — degraded. Losing it costs the coverage curve and book map.
  *
  * Coupling all three would mean a stats bug takes down the reviewer's queue,
  * which is exactly backwards.
@@ -22,6 +23,7 @@ import {
   readCursor,
   readTotal,
   type ProjectDetail,
+  type ProjectMap,
   type ProjectStats,
   type RawQueueFinding,
 } from '@/lib/contracts';
@@ -46,10 +48,11 @@ export default async function ReviewQueuePage({
 }) {
   const { projectId } = await params;
 
-  const [projectResult, statsResult, queueResult] = await Promise.all([
+  const [projectResult, statsResult, queueResult, mapResult] = await Promise.all([
     request<ProjectDetail>(WINNOW, `/v1/projects/${projectId}`),
     request<ProjectStats>(WINNOW, `/v1/projects/${projectId}/stats`),
     request<unknown>(WINNOW, `/v1/projects/${projectId}/queue?limit=${INITIAL_PAGE_SIZE}`),
+    request<ProjectMap>(WINNOW, `/v1/projects/${projectId}/map`),
   ]);
 
   if (!queueResult.ok) {
@@ -73,6 +76,9 @@ export default async function ReviewQueuePage({
       <SiteHeader wide />
       <main id="main" className={styles.main}>
         <ReviewQueue
+          // A new run replaces every finding; remounting resets the client
+          // state that was seeded from the previous run's queue.
+          key={statsResult.ok ? (statsResult.data.runId ?? 'none') : 'unknown'}
           projectId={projectId}
           projectName={project?.name ?? 'Review queue'}
           sourceLabel={project?.sourceLabel ?? 'Source text'}
@@ -81,6 +87,7 @@ export default async function ReviewQueuePage({
           initialCursor={readCursor(queueResult.data)}
           totalFindings={readTotal(queueResult.data)}
           stats={statsResult.ok ? statsResult.data : null}
+          map={mapResult.ok ? mapResult.data : null}
         />
       </main>
     </div>

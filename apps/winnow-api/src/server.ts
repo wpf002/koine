@@ -13,6 +13,7 @@ import { registerErrorHandling } from './lib/errors.js';
 import { MlClient } from './lib/ml.js';
 import { findingRoutes } from './routes/findings.js';
 import { healthRoutes } from './routes/health.js';
+import { mapRoutes } from './routes/map.js';
 import { projectRoutes } from './routes/projects.js';
 import { queueRoutes } from './routes/queue.js';
 import { runRoutes } from './routes/runs.js';
@@ -61,6 +62,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   await app.register(queueRoutes);
   await app.register(findingRoutes);
   await app.register(statsRoutes);
+  await app.register(mapRoutes);
 
   return app;
 }

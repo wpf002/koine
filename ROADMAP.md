@@ -12,7 +12,7 @@ Two halves of one flow. **Ford** runs before translation starts and picks which 
 
 ## Phase 0: make it run
 
-Nothing in this repo has ever talked to a live database. This is the only phase that blocks every other one.
+Steps 1 to 4 are done: the client generates, the initial migration is committed, the seed loads, every route returns the shape the dashboard reads, and the demo queue works end to end. Steps 5 and 6 remain.
 
 1. `pnpm db:generate` on a machine with network access. Prisma downloads an engine binary; the sandbox this was built in could not reach it.
 2. `pnpm db:migrate` then `pnpm db:seed`.
@@ -31,7 +31,7 @@ Nothing in this repo has ever talked to a live database. This is the only phase 
 
 Right now the only way to get a translation into Winnow is the seed script. That makes it a demo, not a tool.
 
-- An import endpoint that takes a USFM file, which is what every team exports from Paratext. `packages/usfm` already parses it.
+- ~~An import endpoint that takes a USFM file.~~ Done: `POST /v1/projects` and `/winnow/new` take a source and a draft export, pair them by reference, and run the checks. Not yet tried on a real Paratext export.
 - An import path for eBible: give two translation ids and get a project. `packages/corpus` already does the fetching and alignment.
 - **Wire Ford to Winnow.** Add `donorLangId` and `sourceTranslationId` to `Project`, replacing the free-text `sourceLabel`. Then the flow is: pick a target language, see Ford's ranked donors, pick one, and the project is created with that Bible loaded as the source.
 
@@ -47,7 +47,7 @@ This is the known defect, and it is the single biggest thing standing between th
 
 A term list roughly halves queue quality. Precision at depth 200 falls from 81% to 45%. The cause is not bad terms. `israel` was rendered consistently in 98.1% of its 2,297 occurrences and still produced 44 findings, because 2% legitimate variation at that frequency is dozens of verses, and each one scores near 0.9.
 
-The fix is structural, not a threshold. A term with 44 unmatched verses should be **one** finding saying "review how you render *brothers*", pointing at a list, rather than 44 entries competing with real defects.
+The fix is structural, not a threshold. A term with 44 unmatched verses should be **one** finding saying "review how you render _brothers_", pointing at a list, rather than 44 entries competing with real defects.
 
 - Schema: a finding needs to reference many verses. Add a `FindingVerse` join table, or a nullable `verseId` plus a `verseRefs String[]`.
 - `termConsistencyCheck` emits one grouped finding per term instead of one per verse.
@@ -123,7 +123,6 @@ A tool nobody's workflow includes is dead regardless of how good it is.
 - **`STRUCTURAL_ADDITION` recall is 86%**, against 100% for omission. Doubling a draft is missed in 7 of 50 cases and it is not yet clear why.
 - **Semantic drift has never been measured.** It needs back-translations, and no corpus pair has them. It is also the only check that needs the ML service.
 - **Ford has never been checked against an expert.** Nothing establishes that its rankings match what a linguist would say.
-- **Prisma codegen has never run**, so the two APIs are typecheck-verified against a stand-in client, not executed.
 
 ---
 

@@ -1,73 +1,65 @@
 /*
  * Koine design tokens and base styles.
  *
- * Every token is declared once on :root and only re-valued inside the
- * prefers-color-scheme block. Components never branch on theme themselves —
- * a component that reads `--surface` is correct in both themes by
- * construction, and there is exactly one place to audit contrast.
+ * The palette comes from the manuscripts the product serves: papyrus ground,
+ * iron-gall ink, a verdigris accent, and rubric red reserved for high
+ * severity, because a reviewer scans for it and it must never read as
+ * decoration. Greys are tinted toward the ink's warm brown.
+ *
+ * Every token is declared once on :root and re-valued only in the dark block.
  */
 
 :root {
-  /* --- Palette ---------------------------------------------------------
-   * A warm paper/ink neutral ramp plus one indigo accent. Severity keeps its
-   * own hues because a reviewer scans for them; they must not read as
-   * decoration.
-   */
-  --paper: #fbfaf7;
-  --surface: #ffffff;
-  --surface-sunken: #f4f2ed;
-  --surface-raised: #ffffff;
+  --paper: #f5efe3;
+  --surface: #fffcf6;
+  --surface-sunken: #ede5d5;
+  --surface-raised: #fffdf9;
 
-  --ink: #1a1a19;
-  --ink-muted: #57544d;
-  --ink-faint: #7d7970;
+  --ink: #1e1912;
+  --ink-muted: #574d3f;
+  --ink-faint: #6e6352;
 
-  --line: #e2ded5;
-  --line-strong: #cbc6ba;
+  --line: #e2d7c3;
+  --line-strong: #c9b99d;
 
-  --accent: #3b4cca;
-  --accent-hover: #2f3ea8;
-  --accent-soft: #eceefb;
-  --accent-ink: #2b39a3;
+  --accent: #1d6b5f;
+  --accent-hover: #15564c;
+  --accent-soft: #dfece6;
+  --accent-ink: #175c51;
+  --on-accent: #f4fbf8;
 
-  --sev-high: #b3261e;
-  --sev-high-soft: #fbeae9;
-  --sev-medium: #8a5300;
-  --sev-medium-soft: #fdf1de;
-  --sev-low: #4a6572;
-  --sev-low-soft: #eef2f4;
+  --sev-high: #a8321b;
+  --sev-high-soft: #f7e3dc;
+  --sev-medium: #845200;
+  --sev-medium-soft: #f6e8cd;
+  --sev-low: #4f5a55;
+  --sev-low-soft: #e6e9e4;
 
-  --positive: #1f6d43;
-  --positive-soft: #e7f4ec;
-  --negative: #b3261e;
+  --positive: #1f6a3f;
+  --positive-soft: #e1f0e5;
+  --negative: #a8321b;
 
-  --focus: #3b4cca;
+  --focus: #1d6b5f;
 
-  /* --- Type ------------------------------------------------------------
-   * Serif for display and prose, sans for UI chrome, mono for references and
-   * scores. Refs and numbers are tabular data; proportional digits make a
-   * scanned column jitter.
-   */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, ui-serif, serif;
-  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans: var(--font-hanken), 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: var(--font-newsreader), 'Iowan Old Style', Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, Menlo, monospace;
 
-  /* Major-third-ish scale, rounded to values that stay on a 4px rhythm. */
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
   --text-base: 0.9375rem;
   --text-md: 1.0625rem;
   --text-lg: 1.375rem;
   --text-xl: 1.75rem;
-  --text-2xl: 2.25rem;
-  --text-3xl: 3rem;
+  --text-2xl: 2.375rem;
+  --text-3xl: 3.25rem;
+  --text-4xl: 4.25rem;
 
-  --leading-tight: 1.15;
-  --leading-snug: 1.35;
-  --leading-normal: 1.6;
+  --leading-tight: 1.08;
+  --leading-snug: 1.3;
+  --leading-normal: 1.55;
   --leading-prose: 1.7;
 
-  /* --- Space (4px rhythm) --------------------------------------------- */
   --s-1: 0.25rem;
   --s-2: 0.5rem;
   --s-3: 0.75rem;
@@ -82,52 +74,52 @@
   --radius: 8px;
   --radius-lg: 14px;
 
-  --shadow-sm: 0 1px 2px rgb(26 26 25 / 0.06), 0 1px 1px rgb(26 26 25 / 0.04);
-  --shadow: 0 4px 16px rgb(26 26 25 / 0.08), 0 1px 3px rgb(26 26 25 / 0.05);
+  --shadow-sm: 0 1px 1px rgb(30 25 18 / 0.06), 0 2px 6px rgb(30 25 18 / 0.05);
+  --shadow: 0 1px 2px rgb(30 25 18 / 0.08), 0 12px 32px -8px rgb(30 25 18 / 0.16);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --measure: 68ch;
-  --container: 72rem;
+  --container: 76rem;
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Not an inversion. The dark ramp is its own set of values chosen for
-     * contrast against a near-black warm ground; naively inverting the light
-     * ramp produces muddy severity colours that fail against dark surfaces. */
-    --paper: #14140f;
-    --surface: #1c1c18;
-    --surface-sunken: #121210;
-    --surface-raised: #24241f;
+    --paper: #15130f;
+    --surface: #1c1915;
+    --surface-sunken: #110f0c;
+    --surface-raised: #24211b;
 
-    --ink: #f0eee8;
-    --ink-muted: #b0aca2;
-    --ink-faint: #86827a;
+    --ink: #efe8da;
+    --ink-muted: #b8ad9a;
+    --ink-faint: #958a77;
 
-    --line: #32322c;
-    --line-strong: #46463e;
+    --line: #322d25;
+    --line-strong: #4a4337;
 
-    --accent: #93a0ff;
-    --accent-hover: #b0b9ff;
-    --accent-soft: #232640;
-    --accent-ink: #b0b9ff;
+    --accent: #6fb5a7;
+    --accent-hover: #8cc7bb;
+    --accent-soft: #1b2c28;
+    --accent-ink: #8cc7bb;
+    --on-accent: #0f1a17;
 
-    --sev-high: #ff9b91;
-    --sev-high-soft: #3a1f1c;
-    --sev-medium: #f2c078;
-    --sev-medium-soft: #362a16;
-    --sev-low: #a9c0cc;
-    --sev-low-soft: #1f2a30;
+    --sev-high: #ec9a85;
+    --sev-high-soft: #35201a;
+    --sev-medium: #e2bb72;
+    --sev-medium-soft: #31271a;
+    --sev-low: #aab4ae;
+    --sev-low-soft: #222624;
 
-    --positive: #7fd0a1;
-    --positive-soft: #16291f;
-    --negative: #ff9b91;
+    --positive: #8ccfa2;
+    --positive-soft: #18291e;
+    --negative: #ec9a85;
 
-    --focus: #93a0ff;
+    --focus: #8cc7bb;
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow: 0 4px 20px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -8px rgb(0 0 0 / 0.6);
 
     color-scheme: dark;
   }
@@ -165,7 +157,7 @@ h2,
 h3,
 h4 {
   font-family: var(--font-serif);
-  font-weight: 600;
+  font-weight: 500;
   line-height: var(--leading-tight);
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -263,4 +255,87 @@ button {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* --- Buttons ------------------------------------------------------------
+ * Global rather than a module because server and client components across
+ * both products share them, and a button is the same object everywhere.
+ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 0 1.125rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+
+.btn:hover {
+  color: var(--ink);
+  border-color: var(--ink-faint);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.btn--lg {
+  min-height: 56px;
+  padding: 0 1.75rem;
+  font-size: var(--text-base);
+  border-radius: 10px;
+}
+
+.btn--quiet {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ink-muted);
+}
+
+.btn--quiet:hover {
+  background: var(--surface-sunken);
+  border-color: transparent;
+}
+
+@keyframes koine-pulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+.pulse {
+  animation: koine-pulse 260ms var(--ease-out);
 }

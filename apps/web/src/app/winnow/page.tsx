@@ -1,19 +1,19 @@
 /**
  * Winnow project list.
  *
- * Server component. `force-dynamic` is load-bearing: without it Next would
- * try to fetch the project list at build time, and the build must succeed
- * with neither API running.
+ * `force-dynamic` is load-bearing: without it Next would fetch the project
+ * list at build time, and the build must succeed with neither API running.
  */
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { request, toList, WINNOW } from '@/lib/api';
-import type { ProjectSummary } from '@/lib/contracts';
-import { formatTimestamp, integer } from '@/lib/domain';
+import type { ProjectSummary, RunSummary } from '@/lib/contracts';
+import { formatTimestamp, integer, relativeTime } from '@/lib/domain';
 import { cx } from '@/lib/cx';
 import { SiteHeader } from '@/components/SiteHeader';
 import { PageIntro, PageShell } from '@/components/Page';
+import { RunChecksButton } from '@/components/RunChecksButton';
 import { ServiceDown } from '@/components/ServiceDown';
 import { EmptyState } from '@/components/EmptyState';
 import styles from './page.module.css';
@@ -21,13 +21,8 @@ import styles from './page.module.css';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Winnow',
-  description: 'Translation QA triage: ranked review queues per project.',
-};
-
-const RUN_STATUS_CLASS: Record<string, string | undefined> = {
-  FAILED: styles.runFAILED,
-  RUNNING: styles.runRUNNING,
+  title: 'Projects',
+  description: 'Translation drafts and their ranked review queues.',
 };
 
 export default async function WinnowProjectsPage() {
@@ -40,9 +35,17 @@ export default async function WinnowProjectsPage() {
         <PageIntro
           eyebrow="Winnow"
           title="Projects"
-          lede="Each project holds a source text, a draft, and the key-term list the team agreed on. Open one to work its review queue, highest-priority finding first."
+          aside={
+            <Link href="/winnow/new" className="btn btn--primary">
+              Import Project
+            </Link>
+          }
         />
-        {result.ok ? <ProjectList projects={toList<ProjectSummary>(result.data)} /> : <ServiceDown problem={result.problem} />}
+        {result.ok ? (
+          <ProjectList projects={toList<ProjectSummary>(result.data)} />
+        ) : (
+          <ServiceDown problem={result.problem} />
+        )}
       </PageShell>
     </>
   );
@@ -52,38 +55,63 @@ function ProjectList({ projects }: { projects: ProjectSummary[] }) {
   if (projects.length === 0) {
     return (
       <EmptyState
-        title="No projects yet"
-        body="Seed the demo project to see a populated queue: pnpm db:seed from the repository root."
+        title="No Projects Yet"
+        body="Import a source and draft exported from Paratext."
+        action={
+          <Link href="/winnow/new" className="btn btn--primary">
+            Import Project
+          </Link>
+        }
       />
     );
   }
 
   return (
     <ul className={styles.list}>
-      {projects.map((project) => (
-        <li key={project.id}>
-          <Link href={`/winnow/${project.id}`} className={styles.row}>
-            <div className={styles.rowHead}>
-              <h2 className={styles.name}>{project.name}</h2>
-              {project.targetLang && (
-                <span className={styles.lang}>
-                  <span className={styles.iso}>{project.targetLang.iso}</span>{' '}
-                  {project.targetLang.name}
-                </span>
-              )}
+      {projects.map((project) => {
+        const run = project.latestRun;
+        const reviewed = run ? run.findingCount - run.openCount : 0;
+        return (
+          <li key={project.id} className={styles.row}>
+            <div className={styles.identity}>
+              <h2 className={styles.name}>
+                <Link href={`/winnow/${project.id}`} className={styles.nameLink}>
+                  {project.name}
+                </Link>
+              </h2>
+              <p className={styles.meta}>
+                <span className={styles.iso}>{project.targetLang.iso}</span>
+                {project.targetLang.name}
+                <span aria-hidden="true">·</span>
+                {project.sourceLabel}
+              </p>
             </div>
-            <p className={styles.source}>Source: {project.sourceLabel}</p>
 
             <dl className={styles.stats}>
-              <Stat label="Verses" value={project.counts?.verses} />
-              <Stat label="Drafted" value={project.counts?.drafted} />
-              <Stat label="Findings" value={project.counts?.findings} />
-              <Stat label="Open" value={project.counts?.open} emphasis />
-              <LastRun project={project} />
+              <Stat label="Verses" value={integer(project.verseCount)} />
+              <Stat label="Findings" value={run ? integer(run.findingCount) : '—'} />
+              <Stat
+                label="Open"
+                value={run ? integer(run.openCount) : '—'}
+                emphasis={!!run && run.openCount > 0}
+              />
             </dl>
-          </Link>
-        </li>
-      ))}
+
+            <div className={styles.progressCell}>
+              {run && run.findingCount > 0 ? (
+                <ReviewProgress reviewed={reviewed} total={run.findingCount} />
+              ) : (
+                <span className={styles.runLine}>{run ? 'Clean run' : 'Not run'}</span>
+              )}
+              <RunLine run={run} />
+            </div>
+
+            <div className={styles.actions}>
+              <RunChecksButton projectId={project.id} hasRun={run !== null} />
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -94,37 +122,43 @@ function Stat({
   emphasis = false,
 }: {
   label: string;
-  value: number | undefined;
+  value: string;
   emphasis?: boolean;
 }) {
-  // An absent count is not zero. Showing an em dash keeps the distinction
-  // between "the API did not report this" and "there are none".
   return (
-    <div className={cx(styles.stat, emphasis && styles.open)}>
+    <div className={cx(styles.stat, emphasis && styles.emphasis)}>
       <dt>{label}</dt>
-      <dd>{typeof value === 'number' ? integer(value) : '—'}</dd>
+      <dd>{value}</dd>
     </div>
   );
 }
 
-function LastRun({ project }: { project: ProjectSummary }) {
-  const run = project.lastRun;
-  if (!run) {
-    return (
-      <div className={styles.runLine}>
-        <span className={styles.runStatus}>Never run</span>
-      </div>
-    );
-  }
-
+function ReviewProgress({ reviewed, total }: { reviewed: number; total: number }) {
   return (
-    <div className={styles.runLine}>
-      <span className={cx(styles.runStatus, RUN_STATUS_CLASS[run.status])}>
-        {run.status === 'COMPLETE' ? 'Last run' : `Last run ${run.status.toLowerCase()}`}
-      </span>
-      <br />
-      <time dateTime={run.startedAt}>{formatTimestamp(run.finishedAt ?? run.startedAt)}</time>
-      {run.status === 'FAILED' && run.error && <> · {run.error}</>}
+    <div
+      className={styles.bar}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={reviewed}
+      aria-label={`${reviewed} of ${total} findings reviewed`}
+    >
+      <span className={styles.barFill} style={{ transform: `scaleX(${reviewed / total})` }} />
     </div>
+  );
+}
+
+function RunLine({ run }: { run: RunSummary | null }) {
+  if (!run) return null;
+  return (
+    <span className={cx(styles.runLine, run.status === 'FAILED' && styles.failed)}>
+      {run.status === 'FAILED' ? `Run failed${run.error ? `: ${run.error}` : ''}` : null}
+      {run.status === 'RUNNING' ? 'Running' : null}
+      {run.status === 'COMPLETE' ? (
+        <time dateTime={run.startedAt} title={formatTimestamp(run.finishedAt ?? run.startedAt)}>
+          Run {relativeTime(new Date(run.finishedAt ?? run.startedAt))}
+        </time>
+      ) : null}
+    </span>
   );
 }

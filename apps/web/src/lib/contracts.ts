@@ -75,42 +75,57 @@ export interface RawQueueFinding extends Partial<Omit<QueueFinding, 'verse'>> {
   ordinal?: number;
 }
 
+export type RunStatus = 'RUNNING' | 'COMPLETE' | 'FAILED';
+
+/** The latest run as GET /v1/projects embeds it. */
 export interface RunSummary {
   id: string;
-  status: 'RUNNING' | 'COMPLETE' | 'FAILED';
+  status: RunStatus;
   checksRun: string[];
   verseCount: number;
+  findingCount: number;
+  openCount: number;
   error: string | null;
   startedAt: string;
   finishedAt: string | null;
-  /** Some implementations count findings on the run row; treat as optional. */
-  findingCount?: number;
 }
 
+interface TargetLanguage {
+  iso: string;
+  name: string;
+  scriptureStatus: ScriptureStatus;
+}
+
+/** GET /v1/projects item. */
 export interface ProjectSummary {
   id: string;
   name: string;
   sourceLabel: string;
-  targetLang?: { iso: string; name: string } | null;
-  /** Denormalized counts the list route provides so the UI need not fan out. */
-  counts?: {
-    verses?: number;
-    drafted?: number;
-    findings?: number;
-    open?: number;
-    reviewed?: number;
-    dismissed?: number;
-    fixed?: number;
-  } | null;
-  lastRun?: RunSummary | null;
-  createdAt?: string;
-  updatedAt?: string;
+  targetLang: TargetLanguage;
+  verseCount: number;
+  termCount: number;
+  latestRun: RunSummary | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-/** GET /v1/projects/:id — the summary plus whatever detail the route adds. */
-export interface ProjectDetail extends ProjectSummary {
-  terms?: Array<{
-    id?: string;
+/** GET /v1/projects/:id */
+export interface ProjectDetail {
+  id: string;
+  name: string;
+  sourceLabel: string;
+  targetLang: TargetLanguage & {
+    autonym: string | null;
+    family: string | null;
+    script: string | null;
+    country: string | null;
+  };
+  verseCount: number;
+  draftedCount: number;
+  backTranslatedCount: number;
+  termCount: number;
+  terms: Array<{
+    id: string;
     sourceLemma: string;
     gloss: string | null;
     approved: string[];
@@ -120,24 +135,53 @@ export interface ProjectDetail extends ProjectSummary {
 
 /** GET /v1/projects/:id/stats */
 export interface ProjectStats {
-  totals?: {
-    verses?: number;
-    drafted?: number;
-    findings?: number;
-    open?: number;
-    reviewed?: number;
-    dismissed?: number;
-    fixed?: number;
-  } | null;
-  byCheckType?: Partial<Record<CheckType, number>> | null;
-  bySeverity?: Partial<Record<Severity, number>> | null;
+  runId: string | null;
+  runStartedAt?: string;
+  runFinishedAt?: string | null;
+  verseCount?: number;
+  totalFindings: number;
+  byCheckType: Array<{ checkType: CheckType; count: number }>;
+  bySeverity: Array<{ severity: Severity; count: number }>;
+  byStatus: Array<{ status: FindingStatus; count: number }>;
   /**
-   * How many findings, read from the top of the ranked queue, account for 80%
-   * of the total priority weight. This is the number that tells a consultant
-   * where the returns fall off — the reason the product is an ordering.
+   * How many verses, read from the top of the ranked queue, account for 80%
+   * of the total priority weight. The point where returns fall off.
    */
-  versesToReview80?: number | null;
-  lastRun?: RunSummary | null;
+  versesToReview80: number;
+}
+
+/** GET /v1/projects/:id/verses item: one verse, all its findings combined. */
+export interface VerseRollup {
+  verseId: string;
+  ref: string;
+  confidence: number;
+  checkTypes: CheckType[];
+  topMessage: string;
+}
+
+/** GET /v1/projects/:id/map */
+export interface ProjectMap {
+  runId: string | null;
+  books: Array<{ book: string; chapters: Array<{ chapter: number; verses: number }> }>;
+  flagged: Array<{
+    verseId: string;
+    ref: string;
+    book: string;
+    chapter: number;
+    verse: number;
+    confidence: number;
+    checkTypes: CheckType[];
+    open: boolean;
+  }>;
+}
+
+/** POST /v1/projects response. */
+export interface ImportResult {
+  id: string;
+  verseCount: number;
+  draftedCount: number;
+  draftOnly: number;
+  warnings: string[];
 }
 
 // ---------------------------------------------------------------------------

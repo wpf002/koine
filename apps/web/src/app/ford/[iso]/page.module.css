@@ -10,8 +10,7 @@
 
 .summary div dt {
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 600;
   color: var(--ink-faint);
   margin-bottom: 0.1rem;
 }
@@ -56,171 +55,141 @@
   margin-left: auto;
 }
 
-.sectionLede {
+/* --- Donor matrix -------------------------------------------------------
+ * One column per component so donors compare down a column. The score
+ * applies an evidence shrink, so the components are shown beside it rather
+ * than summed into it.
+ */
+
+.donorTable {
+  width: 100%;
+  border-collapse: collapse;
   font-size: var(--text-sm);
-  color: var(--ink-muted);
-  max-width: var(--measure);
-  margin-bottom: var(--s-5);
 }
 
-/* --- Donors ------------------------------------------------------------- */
-
-.donors {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--s-4);
-}
-
-.donor {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr;
-  gap: var(--s-4);
-  padding: var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-/* The top-ranked donor is the recommendation. Marking it costs one border and
-   saves the reader from re-deriving "which one" from a column of numbers. */
-.donorTop {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-}
-
-.rank {
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
+.donorTable thead th {
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+  padding: var(--s-3) var(--s-3);
+  text-align: left;
+  font-size: var(--text-xs);
   font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.donorTable tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.donorTable tbody tr:last-child {
+  border-bottom: none;
+}
+
+.donorTable td,
+.donorTable tbody th {
+  padding: var(--s-3);
+  vertical-align: middle;
+  text-align: left;
+  font-weight: 400;
+}
+
+.componentHead {
+  min-width: 7.5rem;
+}
+
+.componentWeight {
+  display: block;
+  font-family: var(--font-mono);
+  font-weight: 400;
   color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  padding-top: 0.1rem;
 }
 
-.donorTop .rank {
+.donorTop {
+  background: var(--accent-soft);
+}
+
+.donorTop .rankCell {
   color: var(--accent-ink);
+  font-weight: 600;
 }
 
-.donorHead {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--s-2);
+.donorCell {
+  min-width: 16rem;
+  max-width: 24rem;
 }
 
 .donorName {
-  font-size: var(--text-lg);
+  display: block;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-weight: 500;
 }
 
 .donorIso {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  padding: 0.1em 0.4em;
-  background: var(--surface-sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--ink-muted);
-}
-
-.donorScore {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.donorScoreZero {
+  font-weight: 400;
   color: var(--ink-faint);
 }
 
 .rationale {
-  font-family: var(--font-serif);
-  font-size: var(--text-md);
-  line-height: var(--leading-snug);
-  color: var(--ink);
-  margin-bottom: var(--s-5);
-  max-width: var(--measure);
-}
-
-/* --- Component breakdown ------------------------------------------------ */
-
-.components {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: var(--s-4);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--line);
-}
-
-.component {
-  min-width: 0;
-}
-
-.componentLabel {
   display: block;
+  margin-top: 0.15rem;
   font-size: var(--text-xs);
-  color: var(--ink-faint);
-  margin-bottom: var(--s-1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--ink-muted);
+  line-height: var(--leading-snug);
 }
 
-.componentWeight {
-  font-family: var(--font-mono);
-  color: var(--ink-faint);
-  opacity: 0.75;
+.meter {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) auto;
+  align-items: center;
+  gap: var(--s-2);
 }
 
-/*
- * Bar height is fixed and only the fill width varies, so five components read
- * as one comparable row. The bar is drawn at full component value, not scaled
- * by weight — the weight is printed beside the label instead, because scaling
- * would make a heavily-weighted low score look identical to a lightly-weighted
- * high one.
- */
-.componentBar {
+.meterTrack {
   height: 6px;
+  border-radius: 3px;
   background: var(--surface-sunken);
-  border: 1px solid var(--line);
-  border-radius: 999px;
   overflow: hidden;
-  margin-bottom: var(--s-1);
 }
 
-.componentFill {
+.meterFill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  transform-origin: left center;
 }
 
-.componentFillWeak {
-  background: var(--line-strong);
-}
-
-.componentValue {
+.meterValue {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
 }
 
-.evidence {
-  margin-top: var(--s-4);
-  font-size: var(--text-xs);
+.thin {
+  display: inline-block;
+  margin-left: var(--s-2);
+  padding: 0 0.4em;
+  border-radius: var(--radius-sm);
+  background: var(--sev-medium-soft);
+  color: var(--sev-medium);
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.scoreCell {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  color: var(--ink);
+}
+
+.scoreZero {
   color: var(--ink-faint);
 }
-
-.evidenceThin {
-  color: var(--sev-medium);
-}
-
-/* --- Basis notice ------------------------------------------------------- */
 
 .notice {
   display: flex;

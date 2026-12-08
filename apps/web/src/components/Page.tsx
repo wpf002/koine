@@ -32,15 +32,17 @@ export function PageIntro({
 }) {
   return (
     <div className={styles.intro}>
-      {backTo && (
-        <Link href={backTo.href} className={styles.crumb}>
-          <span aria-hidden="true">←</span> {backTo.label}
-        </Link>
-      )}
-      {eyebrow && <p className={styles.eyebrow}>{eyebrow}</p>}
-      <h1 className={styles.title}>{title}</h1>
-      {lede && <p className={styles.lede}>{lede}</p>}
-      {aside}
+      <div className={styles.introText}>
+        {backTo && (
+          <Link href={backTo.href} className={styles.crumb}>
+            <span aria-hidden="true">←</span> {backTo.label}
+          </Link>
+        )}
+        {eyebrow && <p className={styles.eyebrow}>{eyebrow}</p>}
+        <h1 className={styles.title}>{title}</h1>
+        {lede && <p className={styles.lede}>{lede}</p>}
+      </div>
+      {aside && <div className={styles.aside}>{aside}</div>}
     </div>
   );
 }
