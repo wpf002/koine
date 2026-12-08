@@ -1,0 +1,137 @@
+# Roadmap
+
+## The goal
+
+A translation team somewhere finishes a draft of Mark in a language with no Bible. Today that draft waits months, sometimes years, for one of very few qualified checkers. Koine exists to shorten that wait and to help the team start from the right place.
+
+Success is not a feature list. Success is one real project using this, and one checker saying the queue saved them time. Everything below is either on the path to that sentence or it is not worth building.
+
+Two halves of one flow. **Ford** runs before translation starts and picks which existing Bible to adapt from. **Winnow** runs after a draft exists and ranks what a checker should read first. The join is that Ford's answer becomes Winnow's source text.
+
+---
+
+## Phase 0: make it run
+
+Nothing in this repo has ever talked to a live database. This is the only phase that blocks every other one.
+
+1. `pnpm db:generate` on a machine with network access. Prisma downloads an engine binary; the sandbox this was built in could not reach it.
+2. `pnpm db:migrate` then `pnpm db:seed`.
+3. Fix the type errors that appear in `apps/winnow-api/src/routes/` and `apps/ford-api/src/routes/`. That code was written against a database client that did not exist yet, so some `select` shapes and enum values will be wrong. This is the only unexercised code in the repo.
+4. `pnpm dev`, open `localhost:3000`, work the demo queue with `j` / `k` / `a` / `d`.
+5. Push to `github.com/wpf002/koine`, public.
+6. Deploy per `RAILWAY.md`: four services plus Postgres.
+
+**Done when** the Railway URL shows the demo review queue and both `/health` endpoints return `db: "up"`.
+
+**Size** a day, mostly step 3.
+
+---
+
+## Phase 1: real data in
+
+Right now the only way to get a translation into Winnow is the seed script. That makes it a demo, not a tool.
+
+- An import endpoint that takes a USFM file, which is what every team exports from Paratext. `packages/usfm` already parses it.
+- An import path for eBible: give two translation ids and get a project. `packages/corpus` already does the fetching and alignment.
+- **Wire Ford to Winnow.** Add `donorLangId` and `sourceTranslationId` to `Project`, replacing the free-text `sourceLabel`. Then the flow is: pick a target language, see Ford's ranked donors, pick one, and the project is created with that Bible loaded as the source.
+
+**Done when** you can paste two eBible ids in the browser and get a real ranked queue, and when picking a Ford donor creates the project automatically.
+
+**Size** one to two weeks.
+
+---
+
+## Phase 2: fix the term-list problem
+
+This is the known defect, and it is the single biggest thing standing between the current engine and a queue a checker would trust.
+
+A term list roughly halves queue quality. Precision at depth 200 falls from 81% to 45%. The cause is not bad terms. `israel` was rendered consistently in 98.1% of its 2,297 occurrences and still produced 44 findings, because 2% legitimate variation at that frequency is dozens of verses, and each one scores near 0.9.
+
+The fix is structural, not a threshold. A term with 44 unmatched verses should be **one** finding saying "review how you render *brothers*", pointing at a list, rather than 44 entries competing with real defects.
+
+- Schema: a finding needs to reference many verses. Add a `FindingVerse` join table, or a nullable `verseId` plus a `verseRefs String[]`.
+- `termConsistencyCheck` emits one grouped finding per term instead of one per verse.
+- The reviewer UI needs a grouped-finding view: the term, its approved renderings, and the list of verses that miss them.
+- Re-run `pnpm --filter @koine/winnow-core measure`. Target: precision at depth 200 with a term list back near the 81% the deterministic checks achieve.
+
+**Done when** the measured precision with a term list matches the measurement without one.
+
+**Size** one week.
+
+---
+
+## Phase 3: adapt-from-a-relative mode
+
+This is the actual product thesis and it has never been tested.
+
+Every measurement so far compares a draft against **English**. But a real project adapts from a close relative, so the draft should track the source tightly. That means the thresholds can be far tighter and catch much more. Winnow currently needs a 3-sigma band to avoid noise against English; against Malay it should need much less.
+
+- Add a project mode: `SOURCE_IS_RELATED` versus `SOURCE_IS_GATEWAY`.
+- In related mode, lower `Z_THRESHOLD` and `MIN_TOKEN_DELTA` in `packages/winnow-core/src/checks.ts`, and raise the weight on the parallel-passage check, which should be near-deterministic between related languages.
+- Measure it honestly: Indonesian against Malay is a real related pair in the corpus. Diagnose on one pair, hold others out, same discipline as before.
+
+**Done when** you have numbers showing related mode detects more at the same false positive rate. If it does not, say so and drop the mode.
+
+**Size** one to two weeks.
+
+---
+
+## Phase 4: Ford on real evidence
+
+Ford currently ships a real dataset (`data/donor-rankings.csv`, 5,386 languages ranked) but every score is capped at 0.6 because there are no wordlists. The ranking is meaningful; the numbers are deliberately not.
+
+- The elicitation planner runs on a frequency approximation, which `apps/ford-api` honestly labels `basis: 'frequency-approximation'`. Replace it with a real concept-to-verse index built by `packages/corpus/src/frequency.ts` over the source translation.
+- Add a wordlist import so a field team can upload 40 collected concepts and watch confidence rise from 0.5 to something defensible.
+- Publish `data/gap-languages.csv` and `data/donor-rankings.csv` as a standalone dataset with a short write-up. This is the calling card: it is the artifact an organization in this field would want and does not have.
+
+**Done when** uploading a wordlist visibly changes a ranking, and the elicitation plan reports real verse coverage instead of an approximation.
+
+**Size** one week, plus however long the write-up takes.
+
+---
+
+## Phase 5: a human judges a queue
+
+Everything above is pre-validation engineering. This is the gate.
+
+Precision as measured here counts a finding on a verse I deliberately broke as correct. That measures the engine against defects it was built to find. It does not measure whether a checker, given the queue, would say their time was well spent.
+
+- Get one translation consultant to work a real queue and mark each finding as worth-my-time or not.
+- That produces the only number that matters, and it may be much worse than 81%.
+- It also reveals check types nobody asked for and missing ones that matter more than anything here.
+
+This needs a partner organization. SIL, unfoldingWord and ETEN all ship open source, and the gap dataset from Phase 4 is the thing to lead with.
+
+**Done when** one consultant has given per-finding feedback on at least 200 findings from a real project.
+
+**Size** unknown. Gated on relationships, not code.
+
+---
+
+## Phase 6: distribution
+
+A tool nobody's workflow includes is dead regardless of how good it is.
+
+- Paratext plugin, or Scripture Forge integration. Needs UBS registration and has real constraints around unpublished drafts.
+- Until then, the USFM import from Phase 1 is the whole on-ramp.
+
+---
+
+## Known weaknesses, carried forward
+
+- **Parallel-passage detection is the weakest check**: 8 of 20 reordered passages found. It is now sequence-aware via bigram overlap, which took it from 2 of 20, but it needs better than that. The passage map is also only ~35 hand-entered pairs against thousands that exist.
+- **`STRUCTURAL_ADDITION` recall is 86%**, against 100% for omission. Doubling a draft is missed in 7 of 50 cases and it is not yet clear why.
+- **Semantic drift has never been measured.** It needs back-translations, and no corpus pair has them. It is also the only check that needs the ML service.
+- **Ford has never been checked against an expert.** Nothing establishes that its rankings match what a linguist would say.
+- **Prisma codegen has never run**, so the two APIs are typecheck-verified against a stand-in client, not executed.
+
+---
+
+## How to tell if this is working
+
+In order of how much each one means:
+
+1. A consultant says the queue saved them time. (Phase 5)
+2. A real project imports its own draft and gets a queue. (Phase 1)
+3. Precision at depth 200 stays above 80% with a real term list. (Phase 2)
+4. False positives stay near 1% on held-out languages after every change. (`measure.ts`, forever)

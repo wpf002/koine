@@ -28,6 +28,8 @@ __pycache__/
 # Prisma
 packages/db/prisma/dev.db*
 
-# Local corpus cache - large, re-downloadable
+# Local corpus cache - large, re-downloadable. The generated datasets in
+# data/*.csv and data/*.json ARE tracked: they are the product of
+# build-gap-list.ts and people should be able to read them without running it.
 data/ebible/
 data/cache/

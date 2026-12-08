@@ -1,0 +1,39 @@
+{
+  "measuredAt": "2026-12-08",
+  "source": "eng-engwebp",
+  "falsePositives": [
+    {
+      "target": "ind-ind",
+      "label": "Indonesian",
+      "heldOut": false,
+      "verses": 15826,
+      "findings": 167,
+      "ratePct": 1.055
+    },
+    {
+      "target": "swh-swhonen",
+      "label": "Swahili",
+      "heldOut": true,
+      "verses": 30959,
+      "findings": 280,
+      "ratePct": 0.904
+    },
+    {
+      "target": "tgl-tglulb",
+      "label": "Tagalog",
+      "heldOut": true,
+      "verses": 30958,
+      "findings": 428,
+      "ratePct": 1.383
+    },
+    {
+      "target": "spa-spabes",
+      "label": "Spanish",
+      "heldOut": true,
+      "verses": 30958,
+      "findings": 429,
+      "ratePct": 1.386
+    }
+  ],
+  "injected": 220
+}

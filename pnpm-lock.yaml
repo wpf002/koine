@@ -217,6 +217,9 @@ importers:
       '@koine/config':
         specifier: workspace:*
         version: link:../config
+      tsx:
+        specifier: 4.23.13
+        version: 4.23.13
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -254,6 +257,9 @@ importers:
 
   packages/winnow-core:
     dependencies:
+      '@koine/corpus':
+        specifier: workspace:*
+        version: link:../corpus
       '@koine/types':
         specifier: workspace:*
         version: link:../types
@@ -264,6 +270,9 @@ importers:
       '@koine/config':
         specifier: workspace:*
         version: link:../config
+      tsx:
+        specifier: 4.23.13
+        version: 4.23.13
       typescript:
         specifier: 7.0.2
         version: 7.0.2
