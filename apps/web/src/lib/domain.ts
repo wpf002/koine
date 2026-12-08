@@ -85,8 +85,8 @@ export const SCRIPTURE_LABEL: Record<ScriptureStatus, string> = {
 };
 
 export const COMPONENT_LABEL = {
-  treeProximity: 'Tree proximity',
-  lexicalSimilarity: 'Lexical similarity',
+  treeProximity: 'Tree',
+  lexicalSimilarity: 'Lexical',
   scriptMatch: 'Script',
   scriptureWeight: 'Scripture',
   geoProximity: 'Geography',

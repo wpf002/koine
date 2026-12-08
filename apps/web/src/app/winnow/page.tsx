@@ -9,7 +9,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { request, toList, WINNOW } from '@/lib/api';
 import type { ProjectSummary, RunSummary } from '@/lib/contracts';
-import { formatTimestamp, integer, relativeTime } from '@/lib/domain';
+import { formatTimestamp, integer, percent, relativeTime } from '@/lib/domain';
 import { cx } from '@/lib/cx';
 import { SiteHeader } from '@/components/SiteHeader';
 import { PageIntro, PageShell } from '@/components/Page';
@@ -73,18 +73,23 @@ function ProjectList({ projects }: { projects: ProjectSummary[] }) {
         const reviewed = run ? run.findingCount - run.openCount : 0;
         return (
           <li key={project.id} className={styles.row}>
-            <div className={styles.identity}>
-              <h2 className={styles.name}>
-                <Link href={`/winnow/${project.id}`} className={styles.nameLink}>
-                  {project.name}
-                </Link>
-              </h2>
-              <p className={styles.meta}>
-                <span className={styles.iso}>{project.targetLang.iso}</span>
-                {project.targetLang.name}
-                <span aria-hidden="true">·</span>
-                {project.sourceLabel}
-              </p>
+            <div className={styles.head}>
+              <div className={styles.identity}>
+                <h2 className={styles.name}>
+                  <Link href={`/winnow/${project.id}`} className={styles.nameLink}>
+                    {project.name}
+                  </Link>
+                </h2>
+                <p className={styles.meta}>
+                  <span className={styles.iso}>{project.targetLang.iso}</span>
+                  {project.targetLang.name}
+                  <span aria-hidden="true">·</span>
+                  {project.sourceLabel}
+                </p>
+              </div>
+              <div className={styles.actions}>
+                <RunChecksButton projectId={project.id} hasRun={run !== null} />
+              </div>
             </div>
 
             <dl className={styles.stats}>
@@ -95,6 +100,10 @@ function ProjectList({ projects }: { projects: ProjectSummary[] }) {
                 value={run ? integer(run.openCount) : '—'}
                 emphasis={!!run && run.openCount > 0}
               />
+              <Stat
+                label="Reviewed"
+                value={run && run.findingCount > 0 ? percent(reviewed / run.findingCount) : '—'}
+              />
             </dl>
 
             <div className={styles.progressCell}>
@@ -104,10 +113,6 @@ function ProjectList({ projects }: { projects: ProjectSummary[] }) {
                 <span className={styles.runLine}>{run ? 'Clean run' : 'Not run'}</span>
               )}
               <RunLine run={run} />
-            </div>
-
-            <div className={styles.actions}>
-              <RunChecksButton projectId={project.id} hasRun={run !== null} />
             </div>
           </li>
         );

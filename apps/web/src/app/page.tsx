@@ -107,7 +107,7 @@ export default function LandingPage() {
         </section>
 
         <section className={styles.products}>
-          <Link href="/winnow" className={styles.product}>
+          <Link href="/winnow" className={`${styles.product} ${styles.productFeatured}`}>
             <span className={styles.productKind}>After Drafting</span>
             <h2>Winnow</h2>
             <p>Ranks findings from seven checks into one queue with a stop line.</p>

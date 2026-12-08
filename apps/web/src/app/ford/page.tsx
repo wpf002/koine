@@ -33,7 +33,7 @@ export default async function FordLanguagesPage() {
         <PageIntro
           eyebrow="Ford"
           title="Languages"
-          lede="Pick a target language to see which existing translations are the best candidates to adapt from, and which words to collect first. Scripture status is shown because a language with no published text cannot be a donor, however closely related it is."
+          lede="Donor Bibles and first words to collect, per language."
         />
 
         {!result.ok ? (

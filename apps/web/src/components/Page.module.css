@@ -4,7 +4,10 @@
   padding: var(--s-7) var(--s-5) var(--s-9);
 }
 
+/* Rule beneath the title block, so the data below starts clean. */
 .intro {
+  padding-bottom: var(--s-5);
+  border-bottom: 1px solid var(--line-strong);
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -23,18 +26,29 @@
 }
 
 .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
   font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--accent-ink);
-  margin-bottom: var(--s-2);
+  color: var(--rubric);
+  margin-bottom: var(--s-3);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 1.5rem;
+  height: 2px;
+  background: currentColor;
 }
 
 .title {
-  font-size: var(--text-3xl);
+  font-size: clamp(var(--text-2xl), 4.5vw, var(--text-4xl));
   font-weight: 400;
-  letter-spacing: -0.02em;
+  line-height: 1;
+  letter-spacing: -0.025em;
 }
 
 .lede {

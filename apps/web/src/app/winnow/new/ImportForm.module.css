@@ -1,7 +1,23 @@
 .form {
   display: grid;
   gap: var(--s-5);
-  max-width: 48rem;
+  align-items: start;
+}
+
+/* Side by side on a wide screen: the short project details beside the texts,
+   with the submit row spanning both so it stays in one place. */
+@media (min-width: 64rem) {
+  .form {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .form > .group:first-of-type .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .footer {
+    grid-column: 1 / -1;
+  }
 }
 
 .group {
@@ -11,7 +27,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
   min-width: 0;
 }
 

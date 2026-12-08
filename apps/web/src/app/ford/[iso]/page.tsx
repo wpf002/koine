@@ -26,7 +26,6 @@ import {
   integer,
   percent,
   THIN_EVIDENCE_THRESHOLD,
-  type ComponentKey,
 } from '@/lib/domain';
 import { cx } from '@/lib/cx';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -228,17 +227,19 @@ function DonorList({
               #
             </th>
             <th scope="col">Donor</th>
-            {COMPONENT_ORDER.map((key) => (
-              <th
-                key={key}
-                scope="col"
-                title={COMPONENT_BLURB[key]}
-                className={styles.componentHead}
-              >
-                {COMPONENT_LABEL[key]}
-                <span className={styles.componentWeight}>×{COMPONENT_WEIGHT[key].toFixed(2)}</span>
-              </th>
-            ))}
+            <th scope="col" className={styles.componentHead}>
+              <span className={styles.legend}>
+                {COMPONENT_ORDER.map((key) => (
+                  <span key={key} className={styles.legendItem} title={COMPONENT_BLURB[key]}>
+                    <span className={styles.swatch} data-component={key} aria-hidden="true" />
+                    {COMPONENT_LABEL[key]}
+                    <span className={styles.componentWeight}>
+                      ×{COMPONENT_WEIGHT[key].toFixed(2)}
+                    </span>
+                  </span>
+                ))}
+              </span>
+            </th>
             <th
               scope="col"
               className={styles.numeric}
@@ -296,11 +297,9 @@ function DonorRow({
           {withoutNamePrefix(donor.rationale, donor.donorName)}
         </span>
       </th>
-      {COMPONENT_ORDER.map((key) => (
-        <td key={key}>
-          <ComponentMeter componentKey={key} components={donor.components} />
-        </td>
-      ))}
+      <td>
+        <ComponentBar components={donor.components} />
+      </td>
       <td className={styles.numeric}>
         {integer(donor.evidenceCount)}
         {thin && <span className={styles.thin}>Thin</span>}
@@ -309,9 +308,9 @@ function DonorRow({
         {donor.score.toFixed(2)}
       </td>
       {text !== undefined && (
-        <td className={styles.startCell}>
+        <td>
           {text ? (
-            <>
+            <div className={styles.startCell}>
               <span className={styles.textTitle} title={text.id}>
                 {text.title} · {integer(text.verseCount)} verses
               </span>
@@ -321,7 +320,7 @@ function DonorRow({
                 donorIso={donor.donorIso}
                 donorName={donor.donorName}
               />
-            </>
+            </div>
           ) : (
             <span className={styles.noText} title="No openly licensed text in the eBible corpus">
               No Open Text
@@ -339,27 +338,40 @@ function withoutNamePrefix(rationale: string, name: string): string {
   return rationale.startsWith(prefix) ? rationale.slice(prefix.length) : rationale;
 }
 
-function ComponentMeter({
-  componentKey,
-  components,
-}: {
-  componentKey: ComponentKey;
-  components: DonorComponents;
-}) {
-  const value = components[componentKey];
+/**
+ * The five components as one bar: each segment is a component's value times
+ * its weight, so the segments show what each contributed and the empty end
+ * shows what the donor could not earn. The score itself can differ, because
+ * thin evidence shifts and shrinks the weights.
+ */
+function ComponentBar({ components }: { components: DonorComponents }) {
+  const summary = COMPONENT_ORDER.map(
+    (key) => `${COMPONENT_LABEL[key]} ${components[key].toFixed(2)}`,
+  ).join(', ');
   return (
-    <div className={styles.meter}>
-      <div
-        className={styles.meterTrack}
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={1}
-        aria-valuenow={value}
-        aria-label={`${COMPONENT_LABEL[componentKey]}: ${value.toFixed(2)} of 1`}
-      >
-        <div className={styles.meterFill} style={{ transform: `scaleX(${value})` }} />
-      </div>
-      <span className={styles.meterValue}>{value.toFixed(2)}</span>
+    <div className={styles.compBar} role="img" aria-label={summary}>
+      {COMPONENT_ORDER.map((key) => {
+        const share = components[key] * COMPONENT_WEIGHT[key];
+        return (
+          <span
+            key={key}
+            className={styles.compSegment}
+            data-component={key}
+            style={{ flexGrow: share, flexBasis: 0 }}
+            title={`${COMPONENT_LABEL[key]}: ${components[key].toFixed(2)}`}
+          />
+        );
+      })}
+      <span
+        className={styles.compRemainder}
+        style={{
+          flexGrow: COMPONENT_ORDER.reduce(
+            (rest, key) => rest - components[key] * COMPONENT_WEIGHT[key],
+            1,
+          ),
+          flexBasis: 0,
+        }}
+      />
     </div>
   );
 }

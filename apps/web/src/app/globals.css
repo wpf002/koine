@@ -10,17 +10,34 @@
  */
 
 :root {
-  --paper: #f5efe3;
-  --surface: #fffcf6;
-  --surface-sunken: #ede5d5;
-  --surface-raised: #fffdf9;
+  --paper: #efe8da;
+  --surface: #fffdf8;
+  --surface-sunken: #f4eee2;
+  --surface-raised: #ffffff;
 
-  --ink: #1e1912;
-  --ink-muted: #574d3f;
-  --ink-faint: #6e6352;
+  --ink: #1b1711;
+  --ink-muted: #51473a;
+  --ink-faint: #6b604f;
 
-  --line: #e2d7c3;
-  --line-strong: #c9b99d;
+  --line: #e0d5c1;
+  --line-strong: #c4b394;
+
+  /* The header band and other ink-dark grounds, and text set on them. */
+  --band: #1f1a14;
+  --band-raised: #2b251d;
+  --on-band: #f1e9d9;
+  --on-band-muted: #b9ad98;
+  --on-band-accent: #e3967d;
+
+  /* Rubric: the manuscript red for display emphasis, never for status. */
+  --rubric: #a33a20;
+
+  /* Ford's five score components, distinguishable side by side in one bar. */
+  --comp-lexical: #17695c;
+  --comp-tree: #3d5d85;
+  --comp-scripture: #a8670f;
+  --comp-script: #66712a;
+  --comp-geography: #995742;
 
   --accent: #1d6b5f;
   --accent-hover: #15564c;
@@ -76,6 +93,8 @@
 
   --shadow-sm: 0 1px 1px rgb(30 25 18 / 0.06), 0 2px 6px rgb(30 25 18 / 0.05);
   --shadow: 0 1px 2px rgb(30 25 18 / 0.08), 0 12px 32px -8px rgb(30 25 18 / 0.16);
+  --shadow-card: 0 1px 0 rgb(30 25 18 / 0.04), 0 1px 3px rgb(30 25 18 / 0.08),
+    0 18px 40px -24px rgb(30 25 18 / 0.28);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -87,10 +106,24 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #15130f;
+    --paper: #13110d;
     --surface: #1c1915;
-    --surface-sunken: #110f0c;
+    --surface-sunken: #171410;
     --surface-raised: #24211b;
+
+    --band: #0d0b09;
+    --band-raised: #1d1a15;
+    --on-band: #efe8da;
+    --on-band-muted: #a89d8a;
+    --on-band-accent: #e08e76;
+
+    --rubric: #e08e76;
+
+    --comp-lexical: #6fb5a7;
+    --comp-tree: #8eaad0;
+    --comp-scripture: #d9a65a;
+    --comp-script: #b2bd72;
+    --comp-geography: #d39a86;
 
     --ink: #efe8da;
     --ink-muted: #b8ad9a;
@@ -120,6 +153,7 @@
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 18px 40px -24px rgb(0 0 0 / 0.7);
 
     color-scheme: dark;
   }
