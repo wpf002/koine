@@ -169,7 +169,7 @@ describe('GET /v1/projects/:id/findings.csv', () => {
     );
     const [header, first] = response.body.split('\r\n');
     expect(header).toBe(
-      'rank,ref,check_type,severity,score,message,status,verdict,review_note,reviewed_at',
+      'rank,ref,check_type,severity,score,message,status,verdict,review_note,reviewed_at,finding_id',
     );
     expect(first).toMatch(/^1,MRK 1:3,UNTRANSLATED,/);
   });
@@ -177,6 +177,81 @@ describe('GET /v1/projects/:id/findings.csv', () => {
   it('returns 404 for an unknown project', async () => {
     const response = await app.inject({ url: '/v1/projects/missing/findings.csv' });
     expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('POST /v1/projects/:id/verdicts', () => {
+  async function judgedExport() {
+    const imported = (await importProject()).json();
+    createdProjects.push(imported.id);
+    await app.inject({ method: 'POST', url: `/v1/projects/${imported.id}/runs`, payload: {} });
+    const exported = await app.inject({ url: `/v1/projects/${imported.id}/findings.csv` });
+    return { projectId: imported.id as string, lines: exported.body.trim().split('\r\n') };
+  }
+
+  function withVerdict(line: string, verdict: string): string {
+    const cells = line.split(',');
+    cells[7] = verdict;
+    return cells.join(',');
+  }
+
+  it('writes a filled-in export back and counts it toward human precision', async () => {
+    const { projectId, lines } = await judgedExport();
+    const [header, first, ...rest] = lines;
+    const csv = [header, withVerdict(first ?? '', 'Worth Reading'), ...rest, 'x,,,,,,,no,,,'].join(
+      '\n',
+    );
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/v1/projects/${projectId}/verdicts`,
+      payload: { csv },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      applied: 1,
+      unchanged: 0,
+      blank: rest.length,
+      rejectedCount: 1,
+      rejected: [{ row: rest.length + 2, reason: 'No finding_id.' }],
+    });
+    expect(response.json().updated[0]).toMatchObject({ status: 'REVIEWED', reviewNote: null });
+
+    const stats = (await app.inject({ url: `/v1/projects/${projectId}/stats` })).json();
+    expect(stats.humanPrecision).toMatchObject({ judged: 1, worth: 1, precision: 1 });
+
+    const again = await app.inject({
+      method: 'POST',
+      url: `/v1/projects/${projectId}/verdicts`,
+      payload: { csv },
+    });
+    expect(again.json()).toMatchObject({ applied: 0, unchanged: 1 });
+  });
+
+  it("rejects another project's finding ids", async () => {
+    const first = await judgedExport();
+    const second = await judgedExport();
+    const foreign = withVerdict(second.lines[1] ?? '', 'no');
+    const response = await app.inject({
+      method: 'POST',
+      url: `/v1/projects/${first.projectId}/verdicts`,
+      payload: { csv: [first.lines[0], foreign].join('\n') },
+    });
+    expect(response.json()).toMatchObject({
+      applied: 0,
+      rejected: [{ row: 1, reason: 'No such finding in this project.' }],
+    });
+  });
+
+  it('names a missing column', async () => {
+    const { projectId } = await judgedExport();
+    const response = await app.inject({
+      method: 'POST',
+      url: `/v1/projects/${projectId}/verdicts`,
+      payload: { csv: 'rank,verdict\n1,yes' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().message).toBe('Missing column: finding_id.');
   });
 });
 

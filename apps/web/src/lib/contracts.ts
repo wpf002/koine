@@ -250,6 +250,16 @@ export interface WordlistImportResponse {
   donorsCached: number;
 }
 
+/** POST /v1/projects/:id/verdicts */
+export interface VerdictImportResponse {
+  applied: number;
+  unchanged: number;
+  blank: number;
+  rejectedCount: number;
+  rejected: Array<{ row: number; reason: string }>;
+  updated: Array<Pick<QueueFinding, 'id' | 'status' | 'reviewNote' | 'reviewedAt'>>;
+}
+
 /** GET /v1/languages/:iso/donors */
 export interface DonorsResponse {
   target?: LanguageSummary | null;

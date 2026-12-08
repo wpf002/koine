@@ -32,6 +32,7 @@ import {
   type ProjectStats,
   type QueueFinding,
   type RawQueueFinding,
+  type VerdictImportResponse,
 } from '@/lib/contracts';
 import { CHECK_META, integer, percent, SEVERITY_LABEL, STATUS_LABEL } from '@/lib/domain';
 import { cx } from '@/lib/cx';
@@ -41,6 +42,7 @@ import { CoverageCurve } from '@/components/CoverageCurve';
 import { DraftUpload } from '@/components/DraftUpload';
 import { EmptyState } from '@/components/EmptyState';
 import { RunChecksButton } from '@/components/RunChecksButton';
+import { VerdictImport } from '@/components/VerdictImport';
 import { Evidence } from './Evidence';
 import styles from './ReviewQueue.module.css';
 
@@ -118,6 +120,22 @@ export function ReviewQueue(props: ReviewQueueProps) {
       }
     }
   }, [findings]);
+
+  /*
+   * Imported verdicts are already on the server, and the refresh that follows
+   * an upload brings a resolved count that includes them. Moving their
+   * baseline keeps them out of the session delta so they are not counted twice.
+   */
+  const applyImported = useCallback((updated: VerdictImportResponse['updated']) => {
+    const byId = new Map(updated.map((finding) => [finding.id, finding]));
+    for (const finding of updated) baselineStatus.current.set(finding.id, finding.status);
+    setFindings((current) =>
+      current.map((finding) => {
+        const imported = byId.get(finding.id);
+        return imported ? { ...finding, ...imported } : finding;
+      }),
+    );
+  }, []);
 
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
   const hasMounted = useRef(false);
@@ -432,6 +450,9 @@ export function ReviewQueue(props: ReviewQueueProps) {
             >
               Export CSV
             </a>
+          )}
+          {props.stats?.runId && (
+            <VerdictImport projectId={props.projectId} onImported={applyImported} />
           )}
           <RunChecksButton projectId={props.projectId} hasRun={props.stats?.runId != null} />
         </div>

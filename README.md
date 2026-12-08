@@ -133,7 +133,7 @@ The structural check uses median and MAD rather than mean and standard deviation
 
 `GET /v1/projects/:id/stats` reports `versesToReview80`: how many findings a reviewer must read to cover 80% of total finding weight. That number is the product's actual claim.
 
-Export CSV in the queue toolbar downloads the latest run in queue order, with each finding's verdict and note (`GET /v1/projects/:id/findings.csv`).
+Export CSV in the queue toolbar downloads the latest run in queue order, with each finding's verdict and note (`GET /v1/projects/:id/findings.csv`). A reviewer can fill in the `verdict` column offline (`worth` or `not_worth`; `yes` and `no` also work) and send the file back with Import Verdicts (`POST /v1/projects/:id/verdicts`). Rows are matched by `finding_id`, rows with no verdict are skipped, and a row naming another project's finding is rejected with its row number.
 
 It also reports `humanPrecision`, the number that tests the claim. In the queue, `a` marks a finding Worth Reading and `d` marks it Not Worth It. Of the findings a reviewer has judged, the share marked worth reading is human precision, reported overall, at queue depths 50, 100 and 200, and per check type. Unjudged findings count for neither side. The queue toolbar shows it once anything is judged, against a goal of 200 judged findings.
 
@@ -228,7 +228,7 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 195 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft, map and wordlist routes against Postgres
+- 201 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft, map, wordlist and verdict-import routes against Postgres
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
 - `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16. The migrations now create 12 tables with 13 foreign keys

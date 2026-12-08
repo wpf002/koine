@@ -41,7 +41,8 @@
 
 .identity {
   min-width: 0;
-  flex: 1;
+  /* Below this the project name wraps letter by letter; the toolbar wraps instead. */
+  flex: 1 1 16rem;
 }
 
 .projectName {
@@ -109,6 +110,7 @@
 
 .toolbarActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
 }

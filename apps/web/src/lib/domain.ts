@@ -160,6 +160,15 @@ export function integer(value: number): string {
  * ago" answers the actual question ("is this queue stale?") faster than a
  * formatted date does.
  */
+/** "3 rejected (row 2: No form.)": the count, and the first reason so the file can be fixed. */
+export function rejectionNote(
+  count: number,
+  rejected: ReadonlyArray<{ row: number; reason: string }>,
+): string {
+  const first = rejected[0];
+  return `${count} rejected${first ? ` (row ${first.row}: ${first.reason})` : ''}`;
+}
+
 export function formatTimestamp(iso: string | null | undefined): string {
   if (!iso) return 'never';
   const date = new Date(iso);
