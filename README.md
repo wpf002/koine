@@ -248,7 +248,7 @@ Not verified:
 - The concept index matches English forms, not senses. "Way" in "by the way" counts as a road. No one has checked the 44 English form lists against a concordance.
 - There is no Paratext plugin and no Paratext notes export. The CSV export has been opened as text, not in Excel or LibreOffice.
 - No real field wordlist has been uploaded. The upload is tested with placeholder forms on synthetic languages.
-- No human reviewer has judged a Winnow queue. The verdict tooling and `humanPrecision` exist and are tested; the number has never been filled in by a consultant. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
+- No human reviewer has judged a Winnow queue. The verdict tooling and `humanPrecision` exist and are tested; the number has never been filled in by a consultant. The closest stand-in is `measure:revisions`, which asks whether the revisers of a published translation changed the verses Winnow flags. On Aruamu (2004 NT against the 2020 Bible) they did not, beyond chance: 7 of 73 findings sit on a verse-specific revision against 12.4% expected for verses of that length (0.78x), and 34 of 73 under the looser any-revision definition (1.02x). It is one language, the earlier text was already published and checked, and revisers fix things no check here looks at, so it does not show Winnow fails on rough drafts. It does show the current checks do not find what a revision team found. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
 
 ## Conventions
 

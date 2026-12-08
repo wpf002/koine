@@ -114,7 +114,9 @@ This needs a partner organization. SIL, unfoldingWord and ETEN all ship open sou
 
 **Size** unknown. Gated on relationships, not code.
 
-**Status:** tooling built, study not started. The queue's two decisions are now Worth Reading (`a`) and Not Worth It (`d`), and `winnow-core/src/verdicts.ts` turns them into human precision: overall, at depths 50, 100 and 200 in queue order, and per check type, with a goal of 200 judged findings. `/v1/projects/:id/stats` returns it and the queue toolbar shows it. The consultant and the real project are still missing, and no code closes that gap.
+**Status:** tooling built, study not started. The queue's two decisions are now Worth Reading (`a`) and Not Worth It (`d`), and `winnow-core/src/verdicts.ts` turns them into human precision: overall, at depths 50, 100 and 200 in queue order, and per check type, with a goal of 200 judged findings. `/v1/projects/:id/stats` returns it and the queue toolbar shows it. The consultant and the real project are still missing.
+
+**Stand-in without a consultant:** `pnpm --filter @koine/winnow-core measure:revisions` runs Winnow on an earlier published edition and scores each finding by whether the later edition's team revised that verse. A scan of every minority language in the eBible corpus with two editions found one true revision pair, Aruamu (`msy-msy` 2004 NT against `msy-msy2020`). Result: no lift. 7 of 73 findings land on a verse-specific revision against 12.4% expected for verses of that length (0.78x); under any-revision, 46.6% against 45.6% (1.02x). Most of what the revisers changed was project-wide (a gender-inclusive word for people in ~550 verses, a loanword dropped from 307), which only the term check with a real term list could catch. The next step this points to is a term-change check fed by a revision's own systematic replacements, measured the same way, not a threshold change.
 
 ---
 
