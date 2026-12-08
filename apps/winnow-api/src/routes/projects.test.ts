@@ -130,6 +130,28 @@ describe('POST /v1/projects', () => {
   });
 });
 
+describe('GET /v1/projects/:id/stats', () => {
+  it('turns reviewer verdicts into human precision', async () => {
+    const imported = (await importProject()).json();
+    createdProjects.push(imported.id);
+    await app.inject({ method: 'POST', url: `/v1/projects/${imported.id}/runs`, payload: {} });
+
+    const finding = await prisma.finding.findFirstOrThrow({
+      where: { run: { projectId: imported.id } },
+      select: { id: true },
+    });
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/v1/findings/${finding.id}`,
+      payload: { status: 'DISMISSED' },
+    });
+    expect(patched.statusCode).toBe(200);
+
+    const stats = (await app.inject({ url: `/v1/projects/${imported.id}/stats` })).json();
+    expect(stats.humanPrecision).toMatchObject({ judged: 1, worth: 0, precision: 0, goal: 200 });
+  });
+});
+
 describe('GET /v1/projects/:id/map', () => {
   it('returns chapter lengths and the flagged verses of the latest run', async () => {
     const imported = (await importProject()).json();

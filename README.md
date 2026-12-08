@@ -133,6 +133,8 @@ The structural check uses median and MAD rather than mean and standard deviation
 
 `GET /v1/projects/:id/stats` reports `versesToReview80`: how many findings a reviewer must read to cover 80% of total finding weight. That number is the product's actual claim.
 
+It also reports `humanPrecision`, the number that tests the claim. In the queue, `a` marks a finding Worth Reading and `d` marks it Not Worth It. Of the findings a reviewer has judged, the share marked worth reading is human precision, reported overall, at queue depths 50, 100 and 200, and per check type. Unjudged findings count for neither side. The queue toolbar shows it once anything is judged, against a goal of 200 judged findings.
+
 ## Measured performance
 
 Measured against the eBible corpus with English (`eng-engwebp`) as source. Indonesian was used to diagnose; Swahili, Tagalog and Spanish were held out, so no threshold was tuned on them.
@@ -224,7 +226,7 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 185 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft, map and wordlist routes against Postgres
+- 190 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft, map and wordlist routes against Postgres
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
 - `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16. The migrations now create 12 tables with 13 foreign keys
@@ -243,7 +245,7 @@ Not verified:
 - Ford has only ever been run against 14 seeded languages. Nothing establishes that its donor rankings agree with an expert's.
 - The concept index matches English forms, not senses. "Way" in "by the way" counts as a road. No one has checked the 44 English form lists against a concordance.
 - No real field wordlist has been uploaded. The upload is tested with placeholder forms on synthetic languages.
-- No human reviewer has judged a Winnow queue. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
+- No human reviewer has judged a Winnow queue. The verdict tooling and `humanPrecision` exist and are tested; the number has never been filled in by a consultant. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
 
 ## Conventions
 

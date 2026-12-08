@@ -28,11 +28,12 @@ import {
   normalizeFinding,
   readCursor,
   type ProjectMap,
+  type HumanPrecisionResult,
   type ProjectStats,
   type QueueFinding,
   type RawQueueFinding,
 } from '@/lib/contracts';
-import { CHECK_META, integer, SEVERITY_LABEL, STATUS_LABEL } from '@/lib/domain';
+import { CHECK_META, integer, percent, SEVERITY_LABEL, STATUS_LABEL } from '@/lib/domain';
 import { cx } from '@/lib/cx';
 import { CheckBadge, SeverityBadge, StatusBadge } from '@/components/Badge';
 import { BookMap, type MapVerse } from '@/components/BookMap';
@@ -413,6 +414,8 @@ export function ReviewQueue(props: ReviewQueueProps) {
           </div>
         </div>
 
+        {props.stats?.humanPrecision && <HumanPrecisionStat result={props.stats.humanPrecision} />}
+
         <div className={styles.toolbarActions}>
           <button
             type="button"
@@ -648,8 +651,8 @@ export function ReviewQueue(props: ReviewQueueProps) {
 
       <div className={styles.hints}>
         <Hint keys={['j', 'k']} label="move" />
-        <Hint keys={['a']} label="mark reviewed" />
-        <Hint keys={['d']} label="dismiss" />
+        <Hint keys={['a']} label="worth reading" />
+        <Hint keys={['d']} label="not worth it" />
         <Hint keys={['?']} label="all shortcuts" />
         <span className={styles.hintNote}>Actions advance to the next finding.</span>
       </div>
@@ -736,7 +739,7 @@ function Detail({
           onClick={() => onStatus('REVIEWED')}
           disabled={pending}
         >
-          Mark Reviewed <kbd className={styles.kbd}>a</kbd>
+          Worth Reading <kbd className={styles.kbd}>a</kbd>
         </button>
         <button
           type="button"
@@ -748,7 +751,7 @@ function Detail({
           onClick={() => onStatus('DISMISSED')}
           disabled={pending}
         >
-          Dismiss <kbd className={styles.kbd}>d</kbd>
+          Not Worth It <kbd className={styles.kbd}>d</kbd>
         </button>
         {finding.status !== 'OPEN' && (
           <button
@@ -786,8 +789,8 @@ function Hint({ keys, label }: { keys: string[]; label: string }) {
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['j', '↓'], label: 'Next finding' },
   { keys: ['k', '↑'], label: 'Previous finding' },
-  { keys: ['a'], label: 'Mark reviewed, then advance' },
-  { keys: ['d'], label: 'Dismiss, then advance' },
+  { keys: ['a'], label: 'Worth reading, then advance' },
+  { keys: ['d'], label: 'Not worth it, then advance' },
   { keys: ['?'], label: 'Show or hide this list' },
   { keys: ['Esc'], label: 'Close this list, or leave a filter control' },
 ];
@@ -831,6 +834,29 @@ function ShortcutOverlay({ onClose }: { onClose: () => void }) {
           Close
         </button>
       </div>
+    </div>
+  );
+}
+
+function HumanPrecisionStat({ result }: { result: HumanPrecisionResult }) {
+  if (result.precision === null) return null;
+  const depthNote = result.atDepth
+    .map(
+      (row) =>
+        `Top ${row.depth}: ${row.precision === null ? 'none judged' : percent(row.precision, 0)}` +
+        `${row.complete ? '' : ` (${row.judged} judged)`}`,
+    )
+    .join('. ');
+  return (
+    <div
+      className={styles.progress}
+      title={`Share of judged findings marked worth reading, as of page load. ${depthNote}`}
+    >
+      <span className={styles.progressCount}>{percent(result.precision, 0)}</span>
+      <span className={styles.progressLabel}>Worth Reading</span>
+      <span className={styles.precisionNote}>
+        {integer(result.judged)} of {integer(result.goal)} judged
+      </span>
     </div>
   );
 }

@@ -114,6 +114,8 @@ This needs a partner organization. SIL, unfoldingWord and ETEN all ship open sou
 
 **Size** unknown. Gated on relationships, not code.
 
+**Status:** tooling built, study not started. The queue's two decisions are now Worth Reading (`a`) and Not Worth It (`d`), and `winnow-core/src/verdicts.ts` turns them into human precision: overall, at depths 50, 100 and 200 in queue order, and per check type, with a goal of 200 judged findings. `/v1/projects/:id/stats` returns it and the queue toolbar shows it. The consultant and the real project are still missing, and no code closes that gap.
+
 ---
 
 ## Phase 6: distribution

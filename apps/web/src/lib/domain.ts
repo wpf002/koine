@@ -72,8 +72,8 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
 
 export const STATUS_LABEL: Record<FindingStatus, string> = {
   OPEN: 'Open',
-  REVIEWED: 'Reviewed',
-  DISMISSED: 'Dismissed',
+  REVIEWED: 'Worth Reading',
+  DISMISSED: 'Not Worth It',
   FIXED: 'Fixed',
 };
 

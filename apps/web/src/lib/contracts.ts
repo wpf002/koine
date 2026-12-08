@@ -158,6 +158,20 @@ export interface ProjectStats {
    * of the total priority weight. The point where returns fall off.
    */
   versesToReview80: number;
+  /** Reviewer verdicts against queue order; see winnow-core verdicts.ts. */
+  humanPrecision?: HumanPrecisionResult;
+}
+
+export interface PrecisionTally {
+  judged: number;
+  worth: number;
+  precision: number | null;
+}
+
+export interface HumanPrecisionResult extends PrecisionTally {
+  atDepth: Array<PrecisionTally & { depth: number; complete: boolean }>;
+  byCheckType: Array<PrecisionTally & { checkType: CheckType }>;
+  goal: number;
 }
 
 /** GET /v1/projects/:id/verses item: one verse, all its findings combined. */
