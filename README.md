@@ -192,7 +192,7 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 131 TypeScript tests and 34 Python tests pass
+- 134 TypeScript tests and 34 Python tests pass
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
 - `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16: 9 tables, 16 indexes, 10 foreign keys
