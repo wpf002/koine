@@ -80,6 +80,7 @@ pnpm typecheck                                  all packages
 pnpm test                                       177 TypeScript tests (winnow-api's need DATABASE_URL)
 pnpm db:generate | db:migrate | db:seed         Prisma
 pnpm --filter @koine/winnow-core measure        the measurement harness
+pnpm --filter @koine/winnow-core measure:related  English versus related source, same draft
 pnpm --filter @koine/ford-core build:gap-list   regenerate the language datasets
 cd apps/ml && python -m pytest tests            34 Python tests
 ```

@@ -184,6 +184,18 @@ The term check now emits **one** finding per term, anchored on its first miss an
 
 Depth 200 is back within 2 points of running without a list. The cost moved up the queue: the 39 term groups score near 0.9, so 27 of the first 100 entries are term groups. The harness injects no term defects, so it counts every group as a false positive; whether a checker agrees is a Phase 5 question. The groups were not down-weighted to win the number back, because the only injected-defect set is Spanish, which is held out.
 
+### Related source versus English
+
+The product thesis is that a draft adapted from a close relative can be checked more tightly than one checked against English. `pnpm --filter @koine/winnow-core measure:related` tests that: one published draft, checked against English and against a related Bible, over the verses all three share, with 50 lost clauses (30% of a verse) and 50 repeated clauses injected identically into both.
+
+| Draft (related source)             | False positives, English → related | Lost clauses found | Repeated clauses found |
+| ---------------------------------- | ---------------------------------- | ------------------ | ---------------------- |
+| Malay (Indonesian AYT), diagnostic | 1.04% → 1.25%                      | 4% → 14%           | 2% → 8%                |
+| Cebuano (Tagalog ULB), held out    | 1.26% → 1.92%                      | 8% → 42%           | 10% → 16%              |
+| Portuguese (Spanish BES), held out | 0.95% → 1.51%                      | 32% → 18%          | 24% → 12%              |
+
+A related source usually helps, but not always. The Spanish text is a simplified translation (Español Sencillo), while the Portuguese draft is a revision of the literal Almeida, which tracks English more closely. The Cebuano gain is also flattered: both the Tagalog and Cebuano texts are Unlocked Literal Bibles made from the same English base. What matters is how closely the source text tracks the draft, not only how related the languages are. A related-source mode with lower thresholds was also tested on Malay and dropped: every setting that found more pushed false positives past 2.5%.
+
 ## How Ford scores
 
 Donor suitability is a weighted blend of tree proximity, lexical similarity, script match, scripture availability, and geographic proximity, with two rules that override the arithmetic:

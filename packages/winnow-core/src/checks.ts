@@ -163,15 +163,27 @@ export const rejectedTermCheck: Check = {
  */
 const MIN_BOOK_SAMPLE = 30;
 
-/** Relative-outlier threshold, in robust standard deviations of log ratio. */
-const Z_THRESHOLD = 3;
+export interface StructuralThresholds {
+  /** Relative-outlier threshold, in robust standard deviations of log ratio. */
+  zThreshold: number;
+  /**
+   * A relative outlier must also be an absolute one. Without this, a verse whose
+   * source is four tokens long trips the check on a single extra function word,
+   * because one token moves its ratio by 0.25.
+   */
+  minTokenDelta: number;
+}
 
 /**
- * A relative outlier must also be an absolute one. Without this, a verse whose
- * source is four tokens long trips the check on a single extra function word,
- * because one token moves its ratio by 0.25.
+ * Measured against English: 0.90% to 1.39% false positives on four published
+ * translations, 100% of injected omissions found.
+ *
+ * A related-source mode with lower thresholds was tested (scripts/
+ * measure-related.ts) and dropped. On Malay against Indonesian, any z below 3
+ * pushed false positives past 2.5% while the source alone already gave the
+ * recall gain, so there was nothing for the mode to add.
  */
-const MIN_TOKEN_DELTA = 5;
+export const STRUCTURAL_THRESHOLDS: StructuralThresholds = { zThreshold: 3, minTokenDelta: 5 };
 
 /**
  * Compares each verse's draft-to-source token ratio against the baseline for
@@ -201,130 +213,135 @@ const MIN_TOKEN_DELTA = 5;
  * genealogies and repeated formulae are genuine outliers that would otherwise
  * widen the threshold enough to hide real omissions.
  */
-export const structuralCheck: Check = {
-  type: 'STRUCTURAL_OMISSION',
-  label: 'Omitted or added content',
-  requiresMl: false,
+export function createStructuralCheck(fixed?: StructuralThresholds): Check {
+  return {
+    type: 'STRUCTURAL_OMISSION',
+    label: 'Omitted or added content',
+    requiresMl: false,
 
-  run(ctx: CheckContext): CheckFinding[] {
-    const drafted = ctx.verses.filter((v) => v.draft && v.draft.trim().length > 0);
-    if (drafted.length < 12) return []; // Too few verses to establish a baseline.
+    run(ctx: CheckContext): CheckFinding[] {
+      const { zThreshold, minTokenDelta } = fixed ?? STRUCTURAL_THRESHOLDS;
+      const drafted = ctx.verses.filter((v) => v.draft && v.draft.trim().length > 0);
+      if (drafted.length < 12) return []; // Too few verses to establish a baseline.
 
-    interface Measured {
-      verse: (typeof drafted)[number];
-      sourceTokens: number;
-      draftTokens: number;
-      logRatio: number;
-    }
-
-    const measured: Measured[] = [];
-    for (const verse of drafted) {
-      const sourceTokens = tokenize(verse.source).length;
-      const draftTokens = tokenize(verse.draft!).length;
-      if (sourceTokens === 0 || draftTokens === 0) continue;
-      measured.push({
-        verse,
-        sourceTokens,
-        draftTokens,
-        logRatio: Math.log(draftTokens / sourceTokens),
-      });
-    }
-    if (measured.length < 12) return [];
-
-    interface Baseline {
-      center: number;
-      mad: number;
-      /** True when dispersion is zero and relative deviation is used instead. */
-      uniform: boolean;
-      /** What this verse was compared against, for the reviewer's benefit. */
-      scope: string;
-    }
-
-    const baselineFor = (values: number[], scope: string): Baseline => {
-      const center = median(values);
-      const mad = medianAbsoluteDeviation(values, center);
-      return { center, mad, uniform: mad === 0, scope };
-    };
-
-    const projectBaseline = baselineFor(
-      measured.map((m) => m.logRatio),
-      'this project',
-    );
-
-    const byBook = new Map<string, number[]>();
-    for (const m of measured) {
-      const list = byBook.get(m.verse.book);
-      if (list) list.push(m.logRatio);
-      else byBook.set(m.verse.book, [m.logRatio]);
-    }
-
-    const bookBaselines = new Map<string, Baseline>();
-    for (const [book, values] of byBook) {
-      if (values.length < MIN_BOOK_SAMPLE) continue;
-      const baseline = baselineFor(values, book);
-      // A book with no internal dispersion tells us less than the project does.
-      if (baseline.uniform && !projectBaseline.uniform) continue;
-      bookBaselines.set(book, baseline);
-    }
-
-    const findings: CheckFinding[] = [];
-
-    for (const m of measured) {
-      const baseline = bookBaselines.get(m.verse.book) ?? projectBaseline;
-      const expectedTokens = m.sourceTokens * Math.exp(baseline.center);
-      const tokenDelta = Math.abs(m.draftTokens - expectedTokens);
-
-      let deviation: number;
-      let score: number;
-
-      if (baseline.uniform) {
-        // Zero dispersion. Any departure from the one observed ratio is the
-        // clearest possible outlier, so fall back to relative deviation rather
-        // than dividing by zero and reporting nothing.
-        const relative = Math.abs(Math.expm1(m.logRatio - baseline.center));
-        if (relative < 0.4) continue;
-        deviation = relative;
-        score = clamp01(0.3 + 0.7 * squash(relative - 0.4, 0.6));
-      } else {
-        const z = robustZScore(m.logRatio, baseline.center, baseline.mad);
-        if (Math.abs(z) < Z_THRESHOLD) continue;
-        deviation = z;
-        score = clamp01(0.3 + 0.7 * squash(Math.abs(z) - Z_THRESHOLD, 2));
+      interface Measured {
+        verse: (typeof drafted)[number];
+        sourceTokens: number;
+        draftTokens: number;
+        logRatio: number;
       }
 
-      // A relative outlier, but is it a real gap? One function word is not.
-      if (tokenDelta < MIN_TOKEN_DELTA) continue;
+      const measured: Measured[] = [];
+      for (const verse of drafted) {
+        const sourceTokens = tokenize(verse.source).length;
+        const draftTokens = tokenize(verse.draft!).length;
+        if (sourceTokens === 0 || draftTokens === 0) continue;
+        measured.push({
+          verse,
+          sourceTokens,
+          draftTokens,
+          logRatio: Math.log(draftTokens / sourceTokens),
+        });
+      }
+      if (measured.length < 12) return [];
 
-      const isOmission = m.draftTokens < expectedTokens;
+      interface Baseline {
+        center: number;
+        mad: number;
+        /** True when dispersion is zero and relative deviation is used instead. */
+        uniform: boolean;
+        /** What this verse was compared against, for the reviewer's benefit. */
+        scope: string;
+      }
 
-      findings.push({
-        verseId: m.verse.id,
-        ref: m.verse.ref,
-        checkType: isOmission ? 'STRUCTURAL_OMISSION' : 'STRUCTURAL_ADDITION',
-        severity: severityFromScore(score),
-        score,
-        message: isOmission
-          ? `Draft is much shorter than the rest of ${baseline.scope}. Possible omission.`
-          : `Draft is much longer than the rest of ${baseline.scope}. Possible addition or explanation.`,
-        evidence: {
-          sourceTokens: m.sourceTokens,
-          draftTokens: m.draftTokens,
-          expectedTokens: Math.round(expectedTokens),
-          tokenDelta: Math.round(tokenDelta),
-          ratio: Number(Math.exp(m.logRatio).toFixed(3)),
-          baselineRatio: Number(Math.exp(baseline.center).toFixed(3)),
-          baselineScope: baseline.scope,
-          // Which basis was used matters when reading the number: a robust
-          // z-score and a relative deviation are not the same scale.
-          basis: baseline.uniform ? 'relative-deviation' : 'robust-z-log',
-          deviation: Number(deviation.toFixed(3)),
-        },
-      });
-    }
+      const baselineFor = (values: number[], scope: string): Baseline => {
+        const center = median(values);
+        const mad = medianAbsoluteDeviation(values, center);
+        return { center, mad, uniform: mad === 0, scope };
+      };
 
-    return findings;
-  },
-};
+      const projectBaseline = baselineFor(
+        measured.map((m) => m.logRatio),
+        'this project',
+      );
+
+      const byBook = new Map<string, number[]>();
+      for (const m of measured) {
+        const list = byBook.get(m.verse.book);
+        if (list) list.push(m.logRatio);
+        else byBook.set(m.verse.book, [m.logRatio]);
+      }
+
+      const bookBaselines = new Map<string, Baseline>();
+      for (const [book, values] of byBook) {
+        if (values.length < MIN_BOOK_SAMPLE) continue;
+        const baseline = baselineFor(values, book);
+        // A book with no internal dispersion tells us less than the project does.
+        if (baseline.uniform && !projectBaseline.uniform) continue;
+        bookBaselines.set(book, baseline);
+      }
+
+      const findings: CheckFinding[] = [];
+
+      for (const m of measured) {
+        const baseline = bookBaselines.get(m.verse.book) ?? projectBaseline;
+        const expectedTokens = m.sourceTokens * Math.exp(baseline.center);
+        const tokenDelta = Math.abs(m.draftTokens - expectedTokens);
+
+        let deviation: number;
+        let score: number;
+
+        if (baseline.uniform) {
+          // Zero dispersion. Any departure from the one observed ratio is the
+          // clearest possible outlier, so fall back to relative deviation rather
+          // than dividing by zero and reporting nothing.
+          const relative = Math.abs(Math.expm1(m.logRatio - baseline.center));
+          if (relative < 0.4) continue;
+          deviation = relative;
+          score = clamp01(0.3 + 0.7 * squash(relative - 0.4, 0.6));
+        } else {
+          const z = robustZScore(m.logRatio, baseline.center, baseline.mad);
+          if (Math.abs(z) < zThreshold) continue;
+          deviation = z;
+          score = clamp01(0.3 + 0.7 * squash(Math.abs(z) - zThreshold, 2));
+        }
+
+        // A relative outlier, but is it a real gap? One function word is not.
+        if (tokenDelta < minTokenDelta) continue;
+
+        const isOmission = m.draftTokens < expectedTokens;
+
+        findings.push({
+          verseId: m.verse.id,
+          ref: m.verse.ref,
+          checkType: isOmission ? 'STRUCTURAL_OMISSION' : 'STRUCTURAL_ADDITION',
+          severity: severityFromScore(score),
+          score,
+          message: isOmission
+            ? `Draft is much shorter than the rest of ${baseline.scope}. Possible omission.`
+            : `Draft is much longer than the rest of ${baseline.scope}. Possible addition or explanation.`,
+          evidence: {
+            sourceTokens: m.sourceTokens,
+            draftTokens: m.draftTokens,
+            expectedTokens: Math.round(expectedTokens),
+            tokenDelta: Math.round(tokenDelta),
+            ratio: Number(Math.exp(m.logRatio).toFixed(3)),
+            baselineRatio: Number(Math.exp(baseline.center).toFixed(3)),
+            baselineScope: baseline.scope,
+            // Which basis was used matters when reading the number: a robust
+            // z-score and a relative deviation are not the same scale.
+            basis: baseline.uniform ? 'relative-deviation' : 'robust-z-log',
+            deviation: Number(deviation.toFixed(3)),
+          },
+        });
+      }
+
+      return findings;
+    },
+  };
+}
+
+export const structuralCheck: Check = createStructuralCheck();
 
 // ---------------------------------------------------------------------------
 // Untranslated text

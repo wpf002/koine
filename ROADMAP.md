@@ -76,6 +76,8 @@ Every measurement so far compares a draft against **English**. But a real projec
 
 **Done when** you have numbers showing related mode detects more at the same false positive rate. If it does not, say so and drop the mode.
 
+**Status:** measured, mode dropped. `scripts/measure-related.ts` checks the same draft against English and against a related Bible with identical injected defects. Malay against Indonesian is the diagnostic pair; there is no Standard Malay full Bible in the corpus, so the draft is `zlm-zlmKSZI` (NT). Lowering `zThreshold` or `minTokenDelta` on Malay never found more without pushing false positives past 2.5%, so there is no separate threshold set. The source itself is what helps, and only when it tracks the draft: Cebuano against Tagalog found 42% of lost clauses against 8% with English (both are Unlocked Literal Bibles from one English base, which flatters it), but Portuguese against a simplified Spanish found 18% against 32%. The follow-up is a project-level choice of source text, which Ford could inform by measuring how closely candidate texts align with a sample of the draft. The parallel-passage weight was not raised: nothing here measured ranking.
+
 **Size** one to two weeks.
 
 ---
