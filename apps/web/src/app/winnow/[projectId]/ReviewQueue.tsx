@@ -37,6 +37,7 @@ import { cx } from '@/lib/cx';
 import { CheckBadge, SeverityBadge, StatusBadge } from '@/components/Badge';
 import { BookMap, type MapVerse } from '@/components/BookMap';
 import { CoverageCurve } from '@/components/CoverageCurve';
+import { DraftUpload } from '@/components/DraftUpload';
 import { EmptyState } from '@/components/EmptyState';
 import { RunChecksButton } from '@/components/RunChecksButton';
 import { Evidence } from './Evidence';
@@ -69,6 +70,8 @@ export interface ReviewQueueProps {
   projectName: string;
   sourceLabel: string;
   targetLang: { iso: string; name: string } | null;
+  /** Verses with draft text, or null when the project detail failed to load. */
+  draftedCount: number | null;
   initialFindings: QueueFinding[];
   initialCursor: string | null;
   /** Total findings on the server, which may exceed the loaded page. */
@@ -550,17 +553,24 @@ export function ReviewQueue(props: ReviewQueueProps) {
         <div className={styles.listPane}>
           {visible.length === 0 ? (
             <div className={styles.emptyWrap}>
-              {findings.length === 0 ? (
+              {findings.length === 0 && props.draftedCount === 0 ? (
                 <EmptyState
                   compact
-                  title="No findings"
-                  body="Either this project has not been run yet, or every check came back clean. Both are worth knowing."
+                  title="No Draft Yet"
+                  body="Add the draft as a USFM export."
+                  action={<DraftUpload projectId={props.projectId} />}
+                />
+              ) : findings.length === 0 ? (
+                <EmptyState
+                  compact
+                  title="No Findings"
+                  body="Not run yet, or every check came back clean."
                 />
               ) : (
                 <EmptyState
                   compact
-                  title="Nothing matches these filters"
-                  body="Every loaded finding was filtered out. Widen the filters to see them again."
+                  title="No Matches"
+                  body="Every loaded finding is filtered out."
                 />
               )}
             </div>

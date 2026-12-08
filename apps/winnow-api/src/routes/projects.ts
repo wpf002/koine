@@ -8,6 +8,7 @@ import { pairDocuments, parseUsfmDocument } from '@koine/usfm/document';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { badRequest, notFound } from '../lib/errors.js';
+import { MAX_NAME_LENGTH, applyDraft, createProjectWithVerses } from '../lib/projects.js';
 
 const IdParams = z.object({ id: z.string().min(1) });
 
@@ -17,9 +18,7 @@ const IdParams = z.object({ id: z.string().min(1) });
  * request exhaust the process.
  */
 const IMPORT_BODY_LIMIT_BYTES = 24 * 1024 * 1024;
-const VERSE_INSERT_CHUNK = 5_000;
-const IMPORT_TIMEOUT_MS = 120_000;
-const MAX_NAME_LENGTH = 120;
+const DRAFT_BODY_LIMIT_BYTES = 12 * 1024 * 1024;
 
 const ImportBody = z
   .object({
@@ -33,6 +32,8 @@ const ImportBody = z
     draftUsfm: z.string().min(1),
   })
   .strict();
+
+const DraftBody = z.object({ draftUsfm: z.string().min(1) }).strict();
 
 export const projectRoutes: FastifyPluginAsync = async (app) => {
   app.post('/v1/projects', { bodyLimit: IMPORT_BODY_LIMIT_BYTES }, async (request, reply) => {
@@ -60,29 +61,9 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
       );
     }
 
-    const project = await prisma.$transaction(
-      async (tx) => {
-        const created = await tx.project.create({
-          data: { name: body.name, sourceLabel: body.sourceLabel, targetLangId: language.id },
-          select: { id: true },
-        });
-        for (let start = 0; start < paired.verses.length; start += VERSE_INSERT_CHUNK) {
-          await tx.verse.createMany({
-            data: paired.verses.slice(start, start + VERSE_INSERT_CHUNK).map((verse) => ({
-              projectId: created.id,
-              ref: verse.ref,
-              book: verse.book,
-              chapter: verse.chapter,
-              verse: verse.verse,
-              ordinal: verse.ordinal,
-              source: verse.source,
-              draft: verse.draft,
-            })),
-          });
-        }
-        return created;
-      },
-      { timeout: IMPORT_TIMEOUT_MS },
+    const project = await createProjectWithVerses(
+      { name: body.name, sourceLabel: body.sourceLabel, targetLangId: language.id },
+      paired.verses,
     );
 
     reply.code(201);
@@ -92,6 +73,41 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
       draftedCount,
       draftOnly: paired.draftOnly.length,
       warnings: [...source.warnings, ...draft.warnings],
+    };
+  });
+
+  // Loads a draft into a project that already has its source, which is how a
+  // project started from a Ford donor gets its first draft.
+  app.put('/v1/projects/:id/draft', { bodyLimit: DRAFT_BODY_LIMIT_BYTES }, async (request) => {
+    const { id } = IdParams.parse(request.params);
+    const body = DraftBody.parse(request.body);
+
+    const project = await prisma.project.findUnique({ where: { id }, select: { id: true } });
+    if (!project) throw notFound('Project', id);
+
+    const draft = parseUsfmDocument(body.draftUsfm);
+    const sourceRefs = new Set(
+      (await prisma.verse.findMany({ where: { projectId: id }, select: { ref: true } })).map(
+        (verse) => verse.ref,
+      ),
+    );
+    const matched = draft.verses.filter((verse) => sourceRefs.has(verse.ref));
+    if (matched.length === 0) {
+      throw badRequest(
+        "No draft verse matched a source verse. Check the file covers the project's books.",
+        draft.warnings,
+      );
+    }
+
+    const updated = await applyDraft(
+      id,
+      matched.map((verse) => ({ ref: verse.ref, draft: verse.text })),
+    );
+    return {
+      id,
+      draftedCount: updated,
+      draftOnly: draft.verses.length - matched.length,
+      warnings: draft.warnings,
     };
   });
 
@@ -105,6 +121,9 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
         id: true,
         name: true,
         sourceLabel: true,
+        sourceTranslationId: true,
+        draftTranslationId: true,
+        donorLang: { select: { iso: true, name: true } },
         createdAt: true,
         updatedAt: true,
         targetLang: { select: { iso: true, name: true, scriptureStatus: true } },
@@ -145,6 +164,9 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
           id: project.id,
           name: project.name,
           sourceLabel: project.sourceLabel,
+          sourceTranslationId: project.sourceTranslationId,
+          draftTranslationId: project.draftTranslationId,
+          donorLang: project.donorLang,
           targetLang: project.targetLang,
           verseCount: project._count.verses,
           termCount: project._count.terms,
@@ -178,6 +200,9 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
         id: true,
         name: true,
         sourceLabel: true,
+        sourceTranslationId: true,
+        draftTranslationId: true,
+        donorLang: { select: { iso: true, name: true } },
         createdAt: true,
         updatedAt: true,
         targetLang: {
@@ -212,6 +237,9 @@ export const projectRoutes: FastifyPluginAsync = async (app) => {
       id: project.id,
       name: project.name,
       sourceLabel: project.sourceLabel,
+      sourceTranslationId: project.sourceTranslationId,
+      draftTranslationId: project.draftTranslationId,
+      donorLang: project.donorLang,
       targetLang: project.targetLang,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,

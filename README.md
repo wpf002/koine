@@ -67,6 +67,11 @@ Or open http://localhost:3000/winnow, press Run Checks, and work the queue with 
 
 To check your own draft, open http://localhost:3000/winnow/new and drop in two USFM exports from Paratext: the source the team translated from, and the draft. The import pairs them by reference, keeps every source verse, and runs the checks. Over HTTP it is `POST /v1/projects` with `name`, `targetIso`, `sourceLabel`, `sourceUsfm` and `draftUsfm`.
 
+Two more ways in:
+
+- **eBible ids.** Switch the import form to eBible Corpus and give a source id and a draft id, e.g. `eng-engwebp` and `ind-ind` (`POST /v1/projects/ebible`). Only verses both texts carry are kept, and bridged verses are merged on both sides.
+- **From a Ford donor.** On a Ford language page, Start Project creates a project whose source is the donor's fullest openly licensed eBible text. It starts with no draft; Upload Draft (`PUT /v1/projects/:id/draft`) adds one and runs the checks. Donors with no open text in the corpus show No Open Text.
+
 ## Environment variables
 
 | Name                         | Required | Where to get it                                                                                                     |
@@ -194,7 +199,7 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 161 TypeScript tests and 34 Python tests pass, including integration tests of the import and map routes against Postgres
+- 174 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft and map routes against Postgres
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
 - `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16: 9 tables, 16 indexes, 10 foreign keys
@@ -206,6 +211,7 @@ Verified:
 
 Not verified:
 
+- eBible import ran against the live corpus: English against Indonesian (15,826 shared verses, 1.8 s to import, 0.3 s to check, 167 flagged verses, 1.05%) and English against Tagalog (a full Bible). Start Project from Ford created a 30,966-verse Indonesian-source project.
 - USFM import is tested with hand-written USFM and an 8,100-verse synthetic export (0.7 s to import, 49 ms to run checks). It has not been run on a real Paratext export, whose markup is richer.
 - The dashboard has no automated UI tests. It was checked by hand in a browser at desktop and phone widths, light and dark.
 - Ford has only ever been run against 14 seeded languages. Nothing establishes that its donor rankings agree with an expert's.

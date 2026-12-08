@@ -6,6 +6,28 @@ import { buildServer } from '../server.js';
 // A code outside ISO 639-3's assigned range keeps the fixture from colliding
 // with seeded languages.
 const TEST_ISO = 'qzz';
+const DONOR_ISO = 'qzx';
+
+const CORPUS_BASE = 'https://corpus.test';
+const CORPUS_FILES: Record<string, string> = {
+  'metadata/vref.txt': 'MRK 1:1\nMRK 1:2\nMRK 1:3\n',
+  'metadata/translations.csv': [
+    'languageCode,translationId,languageNameInEnglish,title,shortTitle,Redistributable,OTverses,NTverses,DCverses',
+    'qzx,qzxsrc,Donor,Donor Bible,DB,True,0,3,0',
+  ].join('\n'),
+  'corpus/qzx-qzxsrc.txt': 'Donor one\nDonor two\nDonor three\n',
+  'corpus/qzz-qzzdraft.txt': 'Draft one\n\nDonor three\n',
+};
+
+async function stubFetch(url: string) {
+  const text = CORPUS_FILES[url.slice(CORPUS_BASE.length + 1)];
+  return {
+    ok: text !== undefined,
+    status: text === undefined ? 404 : 200,
+    statusText: text === undefined ? 'Not Found' : 'OK',
+    text: async () => text ?? '',
+  };
+}
 
 const SOURCE = [
   '\\id MRK',
@@ -28,19 +50,34 @@ let app: FastifyInstance;
 const createdProjects: string[] = [];
 
 beforeAll(async () => {
-  app = await buildServer({ logger: false, mlServiceUrl: null });
-  await prisma.language.upsert({
-    where: { iso: TEST_ISO },
-    update: {},
-    create: { iso: TEST_ISO, name: 'Test Language' },
+  app = await buildServer({
+    logger: false,
+    mlServiceUrl: null,
+    corpus: { baseUrl: CORPUS_BASE, cache: 'bypass', fetchImpl: stubFetch },
   });
+  for (const iso of [TEST_ISO, DONOR_ISO]) {
+    await prisma.language.upsert({
+      where: { iso },
+      update: {},
+      create: { iso, name: `Test ${iso}` },
+    });
+  }
 });
 
 afterAll(async () => {
-  await prisma.finding.deleteMany({ where: { run: { projectId: { in: createdProjects } } } });
-  await prisma.checkRun.deleteMany({ where: { projectId: { in: createdProjects } } });
-  await prisma.project.deleteMany({ where: { id: { in: createdProjects } } });
-  await prisma.language.delete({ where: { iso: TEST_ISO } });
+  // Runs, findings and verses cascade from the project. Matching on the test
+  // languages also catches a project a failed assertion never recorded.
+  const testIsos = [TEST_ISO, DONOR_ISO];
+  await prisma.project.deleteMany({
+    where: {
+      OR: [
+        { id: { in: createdProjects } },
+        { targetLang: { iso: { in: testIsos } } },
+        { donorLang: { iso: { in: testIsos } } },
+      ],
+    },
+  });
+  await prisma.language.deleteMany({ where: { iso: { in: testIsos } } });
   await app.close();
 });
 
@@ -121,5 +158,124 @@ describe('GET /v1/projects/:id/map', () => {
   it('returns 404 for an unknown project', async () => {
     const response = await app.inject({ url: '/v1/projects/missing/map' });
     expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('POST /v1/projects/ebible', () => {
+  it('starts a source-only project from a Ford donor', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/projects/ebible',
+      payload: { name: 'From donor', targetIso: TEST_ISO, donorIso: DONOR_ISO },
+    });
+    expect(response.statusCode).toBe(201);
+    const body = response.json();
+    createdProjects.push(body.id);
+    expect(body).toMatchObject({
+      verseCount: 3,
+      draftedCount: 0,
+      sourceTranslationId: 'qzx-qzxsrc',
+    });
+
+    const detail = (await app.inject({ url: `/v1/projects/${body.id}` })).json();
+    expect(detail).toMatchObject({
+      sourceLabel: 'DB',
+      sourceTranslationId: 'qzx-qzxsrc',
+      donorLang: { iso: DONOR_ISO },
+    });
+  });
+
+  it('pairs two translation ids and keeps only shared verses', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/projects/ebible',
+      payload: {
+        name: 'Two ids',
+        targetIso: TEST_ISO,
+        sourceTranslationId: 'qzx-qzxsrc',
+        draftTranslationId: 'qzz-qzzdraft',
+      },
+    });
+    expect(response.statusCode).toBe(201);
+    const body = response.json();
+    createdProjects.push(body.id);
+    expect(body).toMatchObject({ verseCount: 2, draftedCount: 2 });
+  });
+
+  it('rejects a donor with no corpus translation', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/projects/ebible',
+      payload: { name: 'No donor text', targetIso: DONOR_ISO, donorIso: TEST_ISO },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('rejects a draft id missing from the corpus', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/projects/ebible',
+      payload: {
+        name: 'Missing draft',
+        targetIso: TEST_ISO,
+        sourceTranslationId: 'qzx-qzxsrc',
+        draftTranslationId: 'qzz-missing',
+      },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().message).toContain('qzz-missing');
+  });
+});
+
+describe('PUT /v1/projects/:id/draft', () => {
+  it('loads a USFM draft into a source-only project', async () => {
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: '/v1/projects/ebible',
+        payload: { name: 'Draft later', targetIso: TEST_ISO, donorIso: DONOR_ISO },
+      })
+    ).json();
+    createdProjects.push(created.id);
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/v1/projects/${created.id}/draft`,
+      payload: { draftUsfm: '\\id MRK\n\\c 1\n\\v 2 Rasimu mbili\n\\v 7 Extra' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ draftedCount: 1, draftOnly: 1 });
+
+    const verse = await prisma.verse.findFirst({
+      where: { projectId: created.id, ref: 'MRK 1:2' },
+      select: { draft: true },
+    });
+    expect(verse?.draft).toBe('Rasimu mbili');
+  });
+
+  it('returns 404 for an unknown project', async () => {
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/v1/projects/missing/draft',
+      payload: { draftUsfm: '\\id MRK\n\\c 1\n\\v 1 Text' },
+    });
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('GET /v1/corpus/translations', () => {
+  it('returns the fullest translation for each language that has one', async () => {
+    const response = await app.inject({
+      url: `/v1/corpus/translations?iso=${DONOR_ISO},${TEST_ISO}`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      items: [{ iso: DONOR_ISO, id: 'qzx-qzxsrc', title: 'DB', verseCount: 3 }],
+    });
+  });
+
+  it('rejects a malformed code', async () => {
+    const response = await app.inject({ url: '/v1/corpus/translations?iso=indonesian' });
+    expect(response.statusCode).toBe(400);
   });
 });

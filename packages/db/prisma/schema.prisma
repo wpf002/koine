@@ -55,7 +55,8 @@ model Language {
   wordlist       WordlistEntry[]
   donorsForMe    DonorCandidate[] @relation("target")
   targetsIServe  DonorCandidate[] @relation("donor")
-  projects       Project[]
+  projects       Project[] @relation("target")
+  donorProjects  Project[] @relation("donor")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -144,8 +145,16 @@ model Project {
   targetLangId String
   /// Human label for the source text, e.g. "UST English" or "Indonesian TB".
   sourceLabel  String
+  /// The language the source Bible is in, when the project was started from a
+  /// Ford donor ranking. Null for a USFM import, where the team names the source.
+  donorLangId  String?
+  /// eBible corpus id of the source text, e.g. "ind-indayt". Null for USFM imports.
+  sourceTranslationId String?
+  /// eBible corpus id of the draft, when the draft came from the corpus.
+  draftTranslationId  String?
 
-  targetLang Language    @relation(fields: [targetLangId], references: [id])
+  targetLang Language    @relation("target", fields: [targetLangId], references: [id])
+  donorLang  Language?   @relation("donor", fields: [donorLangId], references: [id])
   verses     Verse[]
   terms      TermEntry[]
   runs       CheckRun[]
@@ -154,6 +163,7 @@ model Project {
   updatedAt DateTime @updatedAt
 
   @@index([targetLangId])
+  @@index([donorLangId])
   @@map("projects")
 }
 

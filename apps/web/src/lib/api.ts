@@ -71,7 +71,7 @@ function isApiError(value: unknown): value is ApiError {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
   body?: unknown;
   /** Passed straight to fetch; server components use 'no-store'. */
   cache?: RequestCache;

@@ -32,10 +32,12 @@ Steps 1 to 4 are done: the client generates, the initial migration is committed,
 Right now the only way to get a translation into Winnow is the seed script. That makes it a demo, not a tool.
 
 - ~~An import endpoint that takes a USFM file.~~ Done: `POST /v1/projects` and `/winnow/new` take a source and a draft export, pair them by reference, and run the checks. Not yet tried on a real Paratext export.
-- An import path for eBible: give two translation ids and get a project. `packages/corpus` already does the fetching and alignment.
-- **Wire Ford to Winnow.** Add `donorLangId` and `sourceTranslationId` to `Project`, replacing the free-text `sourceLabel`. Then the flow is: pick a target language, see Ford's ranked donors, pick one, and the project is created with that Bible loaded as the source.
+- ~~An import path for eBible.~~ Done: `POST /v1/projects/ebible` and the import form's eBible mode.
+- ~~Wire Ford to Winnow.~~ Done: `Project` has `donorLangId`, `sourceTranslationId` and `draftTranslationId`. `sourceLabel` stays, because a USFM import has no corpus id to stand in for it. Start Project on a Ford donor creates the project with the donor's fullest open eBible text as source, and Upload Draft adds the draft later.
 
-**Done when** you can paste two eBible ids in the browser and get a real ranked queue, and when picking a Ford donor creates the project automatically.
+**Done when** you can paste two eBible ids in the browser and get a real ranked queue, and when picking a Ford donor creates the project automatically. Both work.
+
+Finding while building it: most donors Ford ranks have no openly licensed text in the corpus (for Kerinci, 3 of the top 10 do). The seed fixtures' `scriptureSource` values name real Bibles, but they are not eBible corpus ids, so the link resolves donors through the corpus translation list instead.
 
 **Size** one to two weeks.
 

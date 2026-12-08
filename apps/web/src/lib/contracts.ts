@@ -101,6 +101,11 @@ export interface ProjectSummary {
   id: string;
   name: string;
   sourceLabel: string;
+  /** eBible corpus ids, when the project came from the corpus. */
+  sourceTranslationId: string | null;
+  draftTranslationId: string | null;
+  /** The Ford donor the source Bible was picked from. */
+  donorLang: { iso: string; name: string } | null;
   targetLang: TargetLanguage;
   verseCount: number;
   termCount: number;
@@ -114,6 +119,11 @@ export interface ProjectDetail {
   id: string;
   name: string;
   sourceLabel: string;
+  /** eBible corpus ids, when the project came from the corpus. */
+  sourceTranslationId: string | null;
+  draftTranslationId: string | null;
+  /** The Ford donor the source Bible was picked from. */
+  donorLang: { iso: string; name: string } | null;
   targetLang: TargetLanguage & {
     autonym: string | null;
     family: string | null;
@@ -173,6 +183,14 @@ export interface ProjectMap {
     checkTypes: CheckType[];
     open: boolean;
   }>;
+}
+
+/** GET /v1/corpus/translations item: the fullest eBible text for a language. */
+export interface CorpusTranslation {
+  iso: string;
+  id: string;
+  title: string;
+  verseCount: number;
 }
 
 /** POST /v1/projects response. */

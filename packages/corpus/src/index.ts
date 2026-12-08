@@ -15,3 +15,4 @@
 export * from './vref.js';
 export * from './ebible.js';
 export * from './frequency.js';
+export * from './translations.js';

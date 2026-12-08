@@ -373,3 +373,20 @@
     padding: var(--s-4);
   }
 }
+
+.startCell {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  min-width: 11rem;
+}
+
+.textTitle {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.noText {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}

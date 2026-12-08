@@ -118,6 +118,9 @@ importers:
       '@fastify/cors':
         specifier: 11.3.0
         version: 11.3.0
+      '@koine/corpus':
+        specifier: workspace:*
+        version: link:../../packages/corpus
       '@koine/db':
         specifier: workspace:*
         version: link:../../packages/db

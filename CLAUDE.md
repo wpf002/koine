@@ -77,7 +77,7 @@ This repo is public and the subject matter is one where a confidently wrong numb
 ```
 pnpm dev                                        web :3000, winnow-api :3001, ford-api :3002
 pnpm typecheck                                  all packages
-pnpm test                                       161 TypeScript tests (winnow-api's need DATABASE_URL)
+pnpm test                                       174 TypeScript tests (winnow-api's need DATABASE_URL)
 pnpm db:generate | db:migrate | db:seed         Prisma
 pnpm --filter @koine/winnow-core measure        the measurement harness
 pnpm --filter @koine/ford-core build:gap-list   regenerate the language datasets

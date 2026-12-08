@@ -8,11 +8,10 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { request, WINNOW } from '@/lib/api';
+import { useDelayedFlag } from '@/lib/use-delayed-flag';
 import styles from './RunChecksButton.module.css';
-
-const BUSY_LABEL_DELAY_MS = 400;
 
 export function RunChecksButton({
   projectId,
@@ -25,19 +24,10 @@ export function RunChecksButton({
 }) {
   const router = useRouter();
   const [running, setRunning] = useState(false);
-  const [showBusy, setShowBusy] = useState(false);
+  const showBusy = useDelayedFlag(running);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, startTransition] = useTransition();
   const buttonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!running) {
-      setShowBusy(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setShowBusy(true), BUSY_LABEL_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [running]);
 
   async function run() {
     setRunning(true);

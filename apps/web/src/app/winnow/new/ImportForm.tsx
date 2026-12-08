@@ -11,7 +11,11 @@ import styles from './ImportForm.module.css';
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024;
 const USFM_ACCEPT = '.usfm,.sfm,.SFM,.txt';
 
+/** Same shape the corpus package accepts, so a typo fails here, not after a fetch. */
+const TRANSLATION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
 type Phase = 'idle' | 'importing' | 'running';
+type Mode = 'files' | 'ebible';
 
 interface FieldErrors {
   name?: string;
@@ -19,11 +23,14 @@ interface FieldErrors {
   sourceLabel?: string;
   source?: string;
   draft?: string;
+  sourceId?: string;
+  draftId?: string;
 }
 
 export function ImportForm({ languages }: { languages: LanguageSummary[] | null }) {
   const router = useRouter();
   const formId = useId();
+  const [mode, setMode] = useState<Mode>('files');
   const [phase, setPhase] = useState<Phase>('idle');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -38,18 +45,34 @@ export function ImportForm({ languages }: { languages: LanguageSummary[] | null 
       .trim()
       .toLowerCase();
     const sourceLabel = String(data.get('sourceLabel') ?? '').trim();
+    const sourceId = String(data.get('sourceId') ?? '').trim();
+    const draftId = String(data.get('draftId') ?? '').trim();
 
-    const nextErrors = validate({ name, targetIso, sourceLabel, sourceFile, draftFile });
+    const nextErrors =
+      mode === 'files'
+        ? validateFiles({ name, targetIso, sourceLabel, sourceFile, draftFile })
+        : validateIds({ name, targetIso, sourceId, draftId });
     setErrors(nextErrors);
     setFormError(null);
-    if (Object.keys(nextErrors).length > 0 || !sourceFile || !draftFile) return;
+    if (Object.keys(nextErrors).length > 0) return;
 
     setPhase('importing');
-    const [sourceUsfm, draftUsfm] = await Promise.all([sourceFile.text(), draftFile.text()]);
-    const imported = await request<ImportResult>(WINNOW, '/v1/projects', {
-      method: 'POST',
-      body: { name, targetIso, sourceLabel, sourceUsfm, draftUsfm },
-    });
+    const imported =
+      mode === 'files'
+        ? await request<ImportResult>(WINNOW, '/v1/projects', {
+            method: 'POST',
+            body: {
+              name,
+              targetIso,
+              sourceLabel,
+              sourceUsfm: await sourceFile!.text(),
+              draftUsfm: await draftFile!.text(),
+            },
+          })
+        : await request<ImportResult>(WINNOW, '/v1/projects/ebible', {
+            method: 'POST',
+            body: { name, targetIso, sourceTranslationId: sourceId, draftTranslationId: draftId },
+          });
     if (!imported.ok) {
       setPhase('idle');
       setFormError(imported.problem.message);
@@ -102,35 +125,82 @@ export function ImportForm({ languages }: { languages: LanguageSummary[] | null 
             )}
           </Field>
 
-          <Field id={`${formId}-label`} label="Source Name" error={errors.sourceLabel}>
-            <input
-              id={`${formId}-label`}
-              name="sourceLabel"
-              placeholder="Indonesian TB"
-              maxLength={120}
-            />
-          </Field>
+          {mode === 'files' && (
+            <Field id={`${formId}-label`} label="Source Name" error={errors.sourceLabel}>
+              <input
+                id={`${formId}-label`}
+                name="sourceLabel"
+                placeholder="Indonesian TB"
+                maxLength={120}
+              />
+            </Field>
+          )}
         </div>
       </fieldset>
 
       <fieldset className={styles.group} disabled={busy}>
-        <legend className={styles.legend}>USFM Files</legend>
-        <div className={styles.pair}>
-          <FileDrop
-            id={`${formId}-source`}
-            label="Source"
-            file={sourceFile}
-            onFile={setSourceFile}
-            error={errors.source}
-          />
-          <FileDrop
-            id={`${formId}-draft`}
-            label="Draft"
-            file={draftFile}
-            onFile={setDraftFile}
-            error={errors.draft}
-          />
+        <legend className={styles.legend}>Texts</legend>
+        <div className={styles.modes} role="group" aria-label="Where the texts come from">
+          {(
+            [
+              ['files', 'USFM Files'],
+              ['ebible', 'eBible Corpus'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={styles.mode}
+              aria-pressed={mode === value}
+              onClick={() => {
+                setMode(value);
+                setErrors({});
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+
+        {mode === 'files' ? (
+          <div className={styles.pair}>
+            <FileDrop
+              id={`${formId}-source`}
+              label="Source"
+              file={sourceFile}
+              onFile={setSourceFile}
+              error={errors.source}
+            />
+            <FileDrop
+              id={`${formId}-draft`}
+              label="Draft"
+              file={draftFile}
+              onFile={setDraftFile}
+              error={errors.draft}
+            />
+          </div>
+        ) : (
+          <div className={styles.pair}>
+            <Field id={`${formId}-source-id`} label="Source ID" error={errors.sourceId}>
+              <input
+                id={`${formId}-source-id`}
+                name="sourceId"
+                placeholder="eng-engwebp"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+            <Field id={`${formId}-draft-id`} label="Draft ID" error={errors.draftId}>
+              <input
+                id={`${formId}-draft-id`}
+                name="draftId"
+                placeholder="ind-ind"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+          </div>
+        )}
       </fieldset>
 
       <div className={styles.footer}>
@@ -151,17 +221,36 @@ export function ImportForm({ languages }: { languages: LanguageSummary[] | null 
   );
 }
 
-function validate(input: {
+function validateProject(input: { name: string; targetIso: string }): FieldErrors {
+  const errors: FieldErrors = {};
+  if (input.name.length === 0) errors.name = 'Give the project a name.';
+  if (!/^[a-z]{3}$/.test(input.targetIso))
+    errors.targetIso = 'Choose a language, or type its three-letter ISO code.';
+  return errors;
+}
+
+function validateIds(input: {
+  name: string;
+  targetIso: string;
+  sourceId: string;
+  draftId: string;
+}): FieldErrors {
+  const errors = validateProject(input);
+  if (!TRANSLATION_ID.test(input.sourceId))
+    errors.sourceId = 'Use an eBible id like eng-engwebp: language code, hyphen, project.';
+  if (!TRANSLATION_ID.test(input.draftId))
+    errors.draftId = 'Use an eBible id like ind-ind: language code, hyphen, project.';
+  return errors;
+}
+
+function validateFiles(input: {
   name: string;
   targetIso: string;
   sourceLabel: string;
   sourceFile: File | null;
   draftFile: File | null;
 }): FieldErrors {
-  const errors: FieldErrors = {};
-  if (input.name.length === 0) errors.name = 'Give the project a name.';
-  if (!/^[a-z]{3}$/.test(input.targetIso))
-    errors.targetIso = 'Choose a language, or type its three-letter ISO code.';
+  const errors = validateProject(input);
   if (input.sourceLabel.length === 0)
     errors.sourceLabel = 'Name the source text, e.g. the Bible it was adapted from.';
   if (!input.sourceFile) errors.source = 'Add the source USFM file.';

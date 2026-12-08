@@ -9,8 +9,13 @@
 
 import type { Metadata } from 'next';
 import type { DonorComponents, DonorRanking, ElicitationItem } from '@koine/types';
-import { FORD, request } from '@/lib/api';
-import type { DonorsResponse, ElicitationResponse, LanguageSummary } from '@/lib/contracts';
+import { FORD, request, toList, WINNOW } from '@/lib/api';
+import type {
+  CorpusTranslation,
+  DonorsResponse,
+  ElicitationResponse,
+  LanguageSummary,
+} from '@/lib/contracts';
 import {
   COMPONENT_BLURB,
   COMPONENT_LABEL,
@@ -28,6 +33,7 @@ import { PageIntro, PageShell } from '@/components/Page';
 import { ScriptureBadge } from '@/components/Badge';
 import { ServiceDown } from '@/components/ServiceDown';
 import { EmptyState } from '@/components/EmptyState';
+import { StartProjectButton } from '@/components/StartProjectButton';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -68,6 +74,8 @@ export default async function FordLanguagePage({ params }: { params: Promise<{ i
   }
 
   const language = languageResult.data;
+  const donors = donorsResult.ok ? (donorsResult.data.donors ?? donorsResult.data.items ?? []) : [];
+  const texts = await donorTexts(donors);
 
   return (
     <>
@@ -93,7 +101,7 @@ export default async function FordLanguagePage({ params }: { params: Promise<{ i
           </div>
 
           {donorsResult.ok ? (
-            <DonorList donors={donorsResult.data.donors ?? donorsResult.data.items ?? []} />
+            <DonorList donors={donors} texts={texts} target={language} />
           ) : (
             <ServiceDown problem={donorsResult.problem} />
           )}
@@ -170,7 +178,27 @@ function TargetSummary({ language }: { language: LanguageSummary }) {
 // Donors
 // ---------------------------------------------------------------------------
 
-function DonorList({ donors }: { donors: DonorRanking[] }) {
+/**
+ * The eBible text each donor could start a project from. Winnow being down
+ * costs the Start Project column, not the ranking, so a failure maps to null.
+ */
+async function donorTexts(donors: DonorRanking[]): Promise<Map<string, CorpusTranslation> | null> {
+  if (donors.length === 0) return new Map();
+  const isos = donors.map((donor) => donor.donorIso).join(',');
+  const result = await request<unknown>(WINNOW, `/v1/corpus/translations?iso=${isos}`);
+  if (!result.ok) return null;
+  return new Map(toList<CorpusTranslation>(result.data).map((text) => [text.iso, text]));
+}
+
+function DonorList({
+  donors,
+  texts,
+  target,
+}: {
+  donors: DonorRanking[];
+  texts: Map<string, CorpusTranslation> | null;
+  target: LanguageSummary;
+}) {
   if (donors.length === 0) {
     return (
       <EmptyState title="No Ranking Yet" body="Nothing has been computed for this language." />
@@ -210,11 +238,22 @@ function DonorList({ donors }: { donors: DonorRanking[] }) {
             <th scope="col" className={styles.numeric}>
               Score
             </th>
+            {texts && (
+              <th scope="col" title="The fullest openly licensed Bible in the eBible corpus">
+                Source Text
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
           {donors.map((donor, index) => (
-            <DonorRow key={donor.donorIso} donor={donor} rank={index + 1} />
+            <DonorRow
+              key={donor.donorIso}
+              donor={donor}
+              rank={index + 1}
+              text={texts ? (texts.get(donor.donorIso) ?? null) : undefined}
+              target={target}
+            />
           ))}
         </tbody>
       </table>
@@ -222,7 +261,18 @@ function DonorList({ donors }: { donors: DonorRanking[] }) {
   );
 }
 
-function DonorRow({ donor, rank }: { donor: DonorRanking; rank: number }) {
+function DonorRow({
+  donor,
+  rank,
+  text,
+  target,
+}: {
+  donor: DonorRanking;
+  rank: number;
+  /** undefined when the corpus lookup failed and the column is hidden. */
+  text: CorpusTranslation | null | undefined;
+  target: LanguageSummary;
+}) {
   const thin = donor.evidenceCount < THIN_EVIDENCE_THRESHOLD;
   return (
     <tr className={cx(rank === 1 && donor.score > 0 && styles.donorTop)}>
@@ -247,6 +297,27 @@ function DonorRow({ donor, rank }: { donor: DonorRanking; rank: number }) {
       <td className={cx(styles.numeric, styles.scoreCell, donor.score === 0 && styles.scoreZero)}>
         {donor.score.toFixed(2)}
       </td>
+      {text !== undefined && (
+        <td className={styles.startCell}>
+          {text ? (
+            <>
+              <span className={styles.textTitle} title={text.id}>
+                {text.title} · {integer(text.verseCount)} verses
+              </span>
+              <StartProjectButton
+                targetIso={target.iso}
+                targetName={target.name}
+                donorIso={donor.donorIso}
+                donorName={donor.donorName}
+              />
+            </>
+          ) : (
+            <span className={styles.noText} title="No openly licensed text in the eBible corpus">
+              No Open Text
+            </span>
+          )}
+        </td>
+      )}
     </tr>
   );
 }

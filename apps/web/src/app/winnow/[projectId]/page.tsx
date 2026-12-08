@@ -83,6 +83,7 @@ export default async function ReviewQueuePage({
           projectName={project?.name ?? 'Review queue'}
           sourceLabel={project?.sourceLabel ?? 'Source text'}
           targetLang={project?.targetLang ?? null}
+          draftedCount={project?.draftedCount ?? null}
           initialFindings={findings}
           initialCursor={readCursor(queueResult.data)}
           totalFindings={readTotal(queueResult.data)}
