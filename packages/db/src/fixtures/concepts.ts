@@ -34,8 +34,9 @@
  *   - rank donors for min  -> 44 shared concepts, full lexical evidence.
  *
  * `corpusFrequency` here is a plausible order-of-magnitude placeholder so the
- * elicitation planner has something to break ties on. Real values come from
- * @koine/corpus `summarizeConceptFrequency` run over a source translation.
+ * elicitation planner has something to break ties on. `pnpm db:concept-index`
+ * overwrites it with the real token total over eng-engwebp, and a reseed puts
+ * the placeholder back until the index is rebuilt.
  */
 
 /** ISO 639-3 code -> orthographic form. A language absent from a concept has no attested form here. */
@@ -45,6 +46,14 @@ export interface ConceptFixture {
   /** Stable key used by the corpus loader's concept lexicon. */
   key: string;
   gloss: string;
+  /**
+   * Surface forms in the English source text (eng-engwebp) that realize this
+   * concept: the gloss and its ordinary inflections, plus the gloss's listed
+   * synonyms. Matching is by form, not sense, so "way" also counts "by the
+   * way" and "great" counts "great joy". That over-counts some concepts; it
+   * does not invent occurrences.
+   */
+  englishForms: readonly string[];
   domain: string;
   /** Theologically load-bearing: elicited in the first pass regardless of frequency. */
   keyTerm: boolean;
@@ -58,6 +67,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'water',
     gloss: 'water',
+    englishForms: ['water', 'waters'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 1_580,
@@ -67,6 +77,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'fire',
     gloss: 'fire',
+    englishForms: ['fire', 'fires'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 620,
@@ -75,6 +86,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'sun',
     gloss: 'sun',
+    englishForms: ['sun'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 190,
@@ -90,6 +102,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'moon',
     gloss: 'moon',
+    englishForms: ['moon', 'moons'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 120,
@@ -98,6 +111,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'star',
     gloss: 'star',
+    englishForms: ['star', 'stars'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 90,
@@ -106,6 +120,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'sky',
     gloss: 'sky, heaven',
+    englishForms: ['sky', 'skies', 'heaven', 'heavens'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 700,
@@ -115,6 +130,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'earth',
     gloss: 'earth, ground, soil',
+    englishForms: ['earth', 'ground', 'soil'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 980,
@@ -123,6 +139,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'stone',
     gloss: 'stone',
+    englishForms: ['stone', 'stones'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 340,
@@ -131,6 +148,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'tree',
     gloss: 'tree',
+    englishForms: ['tree', 'trees'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 280,
@@ -140,6 +158,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'rain',
     gloss: 'rain',
+    englishForms: ['rain', 'rains', 'rained'],
     domain: 'nature',
     keyTerm: false,
     corpusFrequency: 110,
@@ -148,6 +167,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'night',
     gloss: 'night',
+    englishForms: ['night', 'nights'],
     domain: 'time',
     keyTerm: false,
     corpusFrequency: 300,
@@ -158,6 +178,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'eye',
     gloss: 'eye',
+    englishForms: ['eye', 'eyes'],
     domain: 'body',
     keyTerm: false,
     corpusFrequency: 480,
@@ -166,6 +187,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'hand',
     gloss: 'hand, arm',
+    englishForms: ['hand', 'hands', 'arm', 'arms'],
     domain: 'body',
     keyTerm: false,
     corpusFrequency: 1_100,
@@ -174,6 +196,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'head',
     gloss: 'head',
+    englishForms: ['head', 'heads'],
     domain: 'body',
     keyTerm: false,
     corpusFrequency: 420,
@@ -182,6 +205,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'blood',
     gloss: 'blood',
+    englishForms: ['blood'],
     domain: 'body',
     keyTerm: false,
     corpusFrequency: 460,
@@ -190,6 +214,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'person',
     gloss: 'person, human being',
+    englishForms: ['person', 'persons', 'people', 'human', 'humans'],
     domain: 'person',
     keyTerm: false,
     corpusFrequency: 2_300,
@@ -198,6 +223,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'name',
     gloss: 'name',
+    englishForms: ['name', 'names', 'named'],
     domain: 'person',
     keyTerm: false,
     corpusFrequency: 1_000,
@@ -206,6 +232,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'mother',
     gloss: 'mother',
+    englishForms: ['mother', 'mothers'],
     domain: 'kinship',
     keyTerm: false,
     corpusFrequency: 340,
@@ -214,6 +241,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'father',
     gloss: 'father',
+    englishForms: ['father', 'fathers'],
     domain: 'kinship',
     keyTerm: false,
     corpusFrequency: 1_200,
@@ -222,6 +250,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'child',
     gloss: 'child, offspring',
+    englishForms: ['child', 'children', 'offspring'],
     domain: 'kinship',
     keyTerm: false,
     corpusFrequency: 1_600,
@@ -233,6 +262,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'house',
     gloss: 'house',
+    englishForms: ['house', 'houses'],
     domain: 'artifact',
     keyTerm: false,
     corpusFrequency: 900,
@@ -241,6 +271,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'road',
     gloss: 'road, way, path',
+    englishForms: ['road', 'roads', 'way', 'ways', 'path', 'paths'],
     domain: 'artifact',
     keyTerm: false,
     corpusFrequency: 520,
@@ -249,6 +280,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'fish',
     gloss: 'fish',
+    englishForms: ['fish', 'fishes'],
     domain: 'animal',
     keyTerm: false,
     corpusFrequency: 130,
@@ -257,6 +289,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'bird',
     gloss: 'bird',
+    englishForms: ['bird', 'birds'],
     domain: 'animal',
     keyTerm: false,
     corpusFrequency: 110,
@@ -267,6 +300,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'big',
     gloss: 'big, great',
+    englishForms: ['big', 'great', 'greater', 'greatest', 'large'],
     domain: 'quality',
     keyTerm: false,
     corpusFrequency: 700,
@@ -275,6 +309,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'small',
     gloss: 'small, little',
+    englishForms: ['small', 'smaller', 'smallest', 'little'],
     domain: 'quality',
     keyTerm: false,
     corpusFrequency: 260,
@@ -283,6 +318,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'good',
     gloss: 'good',
+    englishForms: ['good'],
     domain: 'quality',
     keyTerm: false,
     corpusFrequency: 640,
@@ -291,6 +327,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'new',
     gloss: 'new',
+    englishForms: ['new'],
     domain: 'quality',
     keyTerm: false,
     corpusFrequency: 330,
@@ -301,6 +338,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'one',
     gloss: 'one',
+    englishForms: ['one'],
     domain: 'number',
     keyTerm: false,
     corpusFrequency: 1_900,
@@ -309,6 +347,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'two',
     gloss: 'two',
+    englishForms: ['two'],
     domain: 'number',
     keyTerm: false,
     corpusFrequency: 810,
@@ -317,6 +356,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'three',
     gloss: 'three',
+    englishForms: ['three'],
     domain: 'number',
     keyTerm: false,
     corpusFrequency: 480,
@@ -327,6 +367,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_eat',
     gloss: 'to eat',
+    englishForms: ['eat', 'eats', 'ate', 'eaten', 'eating'],
     domain: 'action',
     keyTerm: false,
     corpusFrequency: 560,
@@ -335,6 +376,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_drink',
     gloss: 'to drink',
+    englishForms: ['drink', 'drinks', 'drank', 'drunk', 'drinking'],
     domain: 'action',
     keyTerm: false,
     corpusFrequency: 250,
@@ -343,6 +385,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_see',
     gloss: 'to see, to look',
+    englishForms: ['see', 'sees', 'saw', 'seen', 'seeing', 'look', 'looks', 'looked', 'looking'],
     domain: 'perception',
     keyTerm: false,
     corpusFrequency: 1_400,
@@ -351,6 +394,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_say',
     gloss: 'to say, to speak',
+    englishForms: ['say', 'says', 'said', 'saying', 'speak', 'speaks', 'spoke', 'spoken', 'speaking'],
     domain: 'speech',
     keyTerm: false,
     corpusFrequency: 3_100,
@@ -359,6 +403,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_die',
     gloss: 'to die',
+    englishForms: ['die', 'dies', 'died', 'dying'],
     domain: 'action',
     keyTerm: false,
     corpusFrequency: 780,
@@ -367,6 +412,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_give',
     gloss: 'to give',
+    englishForms: ['give', 'gives', 'gave', 'given', 'giving'],
     domain: 'action',
     keyTerm: false,
     corpusFrequency: 950,
@@ -375,6 +421,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_come',
     gloss: 'to come',
+    englishForms: ['come', 'comes', 'came', 'coming'],
     domain: 'motion',
     keyTerm: false,
     corpusFrequency: 1_050,
@@ -389,6 +436,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'god',
     gloss: 'God',
+    englishForms: ['god'],
     domain: 'religion',
     keyTerm: true,
     corpusFrequency: 4_400,
@@ -398,6 +446,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'spirit',
     gloss: 'spirit, breath',
+    englishForms: ['spirit', 'spirits', 'breath'],
     domain: 'religion',
     keyTerm: true,
     corpusFrequency: 850,
@@ -406,6 +455,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'sin',
     gloss: 'sin, wrongdoing',
+    englishForms: ['sin', 'sins', 'sinned', 'sinning', 'sinful'],
     domain: 'religion',
     keyTerm: true,
     corpusFrequency: 620,
@@ -414,6 +464,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'holy',
     gloss: 'holy, set apart',
+    englishForms: ['holy'],
     domain: 'religion',
     keyTerm: true,
     corpusFrequency: 480,
@@ -424,6 +475,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'covenant',
     gloss: 'covenant',
+    englishForms: ['covenant', 'covenants'],
     domain: 'religion',
     keyTerm: true,
     corpusFrequency: 290,
@@ -433,6 +485,7 @@ export const CONCEPTS: readonly ConceptFixture[] = [
   {
     key: 'to_forgive',
     gloss: 'to forgive',
+    englishForms: ['forgive', 'forgives', 'forgave', 'forgiven', 'forgiving', 'forgiveness'],
     domain: 'religion',
     keyTerm: true,
     corpusFrequency: 210,
@@ -458,4 +511,9 @@ export const WORDLIST_ROWS: readonly WordlistRow[] = CONCEPTS.flatMap((concept) 
     form,
     source: 'koine-demo-wordlist',
   })),
+);
+
+/** Concept key to English surface forms, for @koine/corpus `buildConceptOccurrences`. */
+export const ENGLISH_LEXICON: ReadonlyMap<string, readonly string[]> = new Map(
+  CONCEPTS.map((concept) => [concept.key, concept.englishForms]),
 );

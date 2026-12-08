@@ -94,6 +94,8 @@ Ford currently ships a real dataset (`data/donor-rankings.csv`, 5,386 languages 
 
 **Size** one week, plus however long the write-up takes.
 
+**Status:** built. `pnpm db:concept-index` indexes the 44 demo concepts over `eng-engwebp` (30,959 verses, 367,913 content tokens, 43,655 occurrences) and the elicitation route reports `basis: 'corpus-index'` with real per-concept verse counts. The result: all 44 concepts cover 13.6% of content tokens and make 7 verses readable at the 80% threshold, so "readable verses" only becomes a useful number with a few hundred concepts. Concepts match by English form, not sense, so "way" and "great" over-count. `POST /v1/languages/:iso/wordlist` (Upload Wordlist on the Ford page) validates rows in `ford-core/src/wordlist.ts`, stores them and rebuilds that language's donor cache. The write-up is [docs/dataset.md](docs/dataset.md); it is not published anywhere outside this repo.
+
 ---
 
 ## Phase 5: a human judges a queue

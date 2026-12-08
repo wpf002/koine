@@ -40,6 +40,7 @@ cp .env.example .env          # then point DATABASE_URL at your Postgres
 pnpm db:generate              # generate the Prisma client (needs network)
 pnpm db:migrate               # create the schema
 pnpm db:seed                  # load the demo dataset
+pnpm db:concept-index         # optional: index Ford concepts over the English Bible (needs network)
 pnpm dev                      # web :3000, winnow-api :3001, ford-api :3002
 ```
 
@@ -207,6 +208,10 @@ Lexical comparison maps orthography to broad articulatory sound classes before c
 
 Every ranking carries a `rationale` sentence and an `evidenceCount`. The number is meant to be argued with.
 
+A field team raises that evidence by uploading a wordlist CSV (`concept,form,ipa`) on a language's Ford page, or `POST /v1/languages/:iso/wordlist`. Rows with an unknown concept or an empty form are rejected with their row number, and the language's donor ranking is rebuilt.
+
+The elicitation plan is measured when `pnpm db:concept-index` has run: it reports `basis: 'corpus-index'`, the source translation, and how many verses each concept appears in. Without the index it falls back to `basis: 'frequency-approximation'` and says which of its numbers not to trust. The dataset behind Ford's shipped rankings is described in [docs/dataset.md](docs/dataset.md).
+
 ## Deploy
 
 Four services plus one Postgres in a single Railway project. Service names, build commands, and the `DATABASE_URL` variable-reference wiring are in [RAILWAY.md](./RAILWAY.md). Run `pnpm db:deploy` before the API services start; never `migrate dev` against production.
@@ -219,15 +224,16 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 177 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft and map routes against Postgres
+- 185 TypeScript tests and 34 Python tests pass, including integration tests of the USFM, eBible, draft, map and wordlist routes against Postgres
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
-- `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16: 9 tables, 16 indexes, 10 foreign keys
+- `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16. The migrations now create 12 tables with 13 foreign keys
 - Both engines run against the seed fixtures loaded into that Postgres and read back out: all 9 planted defects detected, zero false positives, and donor rankings that put Malay and Indonesian at the top for Minangkabau and Swahili and Amharic at the bottom
 - The corpus loader fetches live from eBible and the check engine runs over four real published translations, 108,701 verses in total, in under a second per translation. See [Measured performance](#measured-performance)
 - `prisma generate` and `prisma migrate` run against Postgres 16; the initial migration is in `packages/db/prisma/migrations`
 - Both APIs run against the seeded database and every route returns the shape the dashboard reads
 - `pnpm lint` parses TypeScript and passes across every package
+- The concept index builds from the live eBible English text in about 3 s, and the elicitation route switches to `corpus-index` when it exists. A wordlist upload changes a donor's `evidenceCount` in the cached ranking (integration test in `apps/ford-api`)
 
 Not verified:
 
@@ -235,6 +241,8 @@ Not verified:
 - USFM import is tested with hand-written USFM and an 8,100-verse synthetic export (0.7 s to import, 49 ms to run checks). It has not been run on a real Paratext export, whose markup is richer.
 - The dashboard has no automated UI tests. It was checked by hand in a browser at desktop and phone widths, light and dark.
 - Ford has only ever been run against 14 seeded languages. Nothing establishes that its donor rankings agree with an expert's.
+- The concept index matches English forms, not senses. "Way" in "by the way" counts as a road. No one has checked the 44 English form lists against a concordance.
+- No real field wordlist has been uploaded. The upload is tested with placeholder forms on synthetic languages.
 - No human reviewer has judged a Winnow queue. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
 
 ## Conventions

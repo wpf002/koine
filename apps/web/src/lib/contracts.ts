@@ -221,6 +221,19 @@ export interface LanguageSummary {
   speakers?: number | null;
   scriptureStatus: ScriptureStatus;
   scriptureSource: string | null;
+  /** Concepts with at least one wordlist form; detail route only. */
+  wordlistConceptCount?: number;
+}
+
+/** POST /v1/languages/:iso/wordlist */
+export interface WordlistImportResponse {
+  languageIso: string;
+  imported: number;
+  alreadyPresent: number;
+  duplicates: number;
+  rejectedCount: number;
+  rejected: Array<{ row: number; reason: string }>;
+  donorsCached: number;
 }
 
 /** GET /v1/languages/:iso/donors */
@@ -235,20 +248,27 @@ export interface DonorsResponse {
 /**
  * GET /v1/languages/:iso/elicitation
  *
- * `basis` matters enough to surface prominently: 'corpus' means coverage was
- * measured against a real source corpus, 'frequency-approximation' means it
- * was estimated from stored concept frequencies. The second is still useful
- * for ordering but its coverage percentages are not measurements, and a field
- * team planning against them deserves to know which they are looking at.
+ * `basis` matters enough to surface prominently: 'corpus-index' means coverage
+ * and verse counts were measured against a verse-by-verse concept index over a
+ * real source Bible, 'frequency-approximation' means they were estimated from
+ * stored concept frequencies. The second is still useful for ordering but its
+ * verse counts are not measurements, and a field team planning against them
+ * deserves to know which they are looking at.
  */
-export type ElicitationBasis = 'corpus' | 'frequency-approximation';
+export type ElicitationBasis = 'corpus-index' | 'frequency-approximation';
+
+/** Measured plans add the number of source verses each concept appears in. */
+export interface MeasuredElicitationItem extends ElicitationItem {
+  verseCount?: number;
+}
 
 export interface ElicitationResponse {
-  items?: ElicitationItem[];
+  items?: MeasuredElicitationItem[];
   readableVerses?: number;
   totalVerses?: number;
   tokenCoverage?: number;
   basis?: ElicitationBasis | string;
+  source?: { translationId: string; builtAt: string };
   budget?: number;
 }
 

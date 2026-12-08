@@ -8,13 +8,14 @@
  */
 
 import type { Metadata } from 'next';
-import type { DonorComponents, DonorRanking, ElicitationItem } from '@koine/types';
+import type { DonorComponents, DonorRanking } from '@koine/types';
 import { FORD, request, toList, WINNOW } from '@/lib/api';
 import type {
   CorpusTranslation,
   DonorsResponse,
   ElicitationResponse,
   LanguageSummary,
+  MeasuredElicitationItem,
 } from '@/lib/contracts';
 import {
   COMPONENT_BLURB,
@@ -34,6 +35,7 @@ import { ScriptureBadge } from '@/components/Badge';
 import { ServiceDown } from '@/components/ServiceDown';
 import { EmptyState } from '@/components/EmptyState';
 import { StartProjectButton } from '@/components/StartProjectButton';
+import { WordlistUpload } from '@/components/WordlistUpload';
 import styles from './page.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -112,6 +114,9 @@ export default async function FordLanguagePage({ params }: { params: Promise<{ i
             <h2 className={styles.sectionTitle} id="plan-title">
               Elicitation Plan
             </h2>
+            <span className={styles.headAction}>
+              <WordlistUpload iso={language.iso} />
+            </span>
           </div>
 
           {planResult.ok ? (
@@ -148,6 +153,12 @@ function TargetSummary({ language }: { language: LanguageSummary }) {
         <div>
           <dt>Speakers</dt>
           <dd>{compactNumber(language.speakers)}</dd>
+        </div>
+      )}
+      {typeof language.wordlistConceptCount === 'number' && (
+        <div>
+          <dt>Wordlist</dt>
+          <dd>{integer(language.wordlistConceptCount)} Concepts</dd>
         </div>
       )}
       <div>
@@ -377,7 +388,7 @@ function ElicitationPlan({ plan }: { plan: ElicitationResponse }) {
         <p>
           {isApproximation
             ? 'Order is reliable. Percentages are estimates from concept frequency, not a loaded corpus.'
-            : 'Coverage measured against the loaded source corpus.'}
+            : `Measured against ${plan.source?.translationId ?? 'the source corpus'}, verse by verse.`}
         </p>
       </div>
 
@@ -416,15 +427,26 @@ function ElicitationPlan({ plan }: { plan: ElicitationResponse }) {
               <th scope="col" className={styles.numeric}>
                 Marginal
               </th>
-              <th scope="col" className={styles.numeric}>
-                New Verses
-              </th>
+              {!isApproximation && (
+                <th scope="col" className={styles.numeric}>
+                  Verses
+                </th>
+              )}
+              {!isApproximation && (
+                <th scope="col" className={styles.numeric}>
+                  New Readable
+                </th>
+              )}
               <th scope="col">Cumulative Coverage</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <PlanRow key={`${item.rank}-${item.conceptKey}`} item={item} />
+              <PlanRow
+                key={`${item.rank}-${item.conceptKey}`}
+                item={item}
+                measured={!isApproximation}
+              />
             ))}
           </tbody>
         </table>
@@ -433,7 +455,7 @@ function ElicitationPlan({ plan }: { plan: ElicitationResponse }) {
   );
 }
 
-function PlanRow({ item }: { item: ElicitationItem }) {
+function PlanRow({ item, measured }: { item: MeasuredElicitationItem; measured: boolean }) {
   const coverage = Math.min(1, Math.max(0, item.cumulativeCoverage));
 
   return (
@@ -453,7 +475,8 @@ function PlanRow({ item }: { item: ElicitationItem }) {
       </td>
       <td className={styles.domain}>{item.domain ?? '—'}</td>
       <td className={styles.numeric}>{integer(item.marginalCoverage)}</td>
-      <td className={styles.numeric}>{integer(item.newlyReadableVerses)}</td>
+      {measured && <td className={styles.numeric}>{integer(item.verseCount ?? 0)}</td>}
+      {measured && <td className={styles.numeric}>{integer(item.newlyReadableVerses)}</td>}
       <td className={styles.coverageCell}>
         <div className={styles.coverageBar}>
           <div className={styles.coverageFill} style={{ width: `${coverage * 100}%` }} />

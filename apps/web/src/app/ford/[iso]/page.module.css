@@ -45,6 +45,10 @@
   margin-bottom: var(--s-2);
 }
 
+.headAction {
+  margin-left: auto;
+}
+
 .sectionTitle {
   font-size: var(--text-xl);
 }

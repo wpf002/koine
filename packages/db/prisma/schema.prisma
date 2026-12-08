@@ -91,6 +91,49 @@ model Concept {
   @@map("concepts")
 }
 
+/// A verse-by-verse concept index over one source translation, built by
+/// `pnpm db:concept-index`. Occurrences are keyed by concept key rather than a
+/// foreign key on purpose: the seed deletes and reinserts concepts by key, and
+/// the index (a 30k-verse fetch to rebuild) should survive that.
+model ConceptIndex {
+  /// eBible corpus id of the source translation, e.g. "eng-engwebp".
+  translationId String   @id
+  builtAt       DateTime @default(now())
+  verseCount    Int
+  tokenCount    Int
+
+  occurrences ConceptOccurrence[]
+  verses      SourceVerseTokens[]
+
+  @@map("concept_indexes")
+}
+
+model ConceptOccurrence {
+  id            String @id @default(cuid())
+  translationId String
+  conceptKey    String
+  verseRef      String
+  /// Source content tokens this concept accounts for in this verse.
+  count         Int
+
+  index ConceptIndex @relation(fields: [translationId], references: [translationId], onDelete: Cascade)
+
+  @@unique([translationId, conceptKey, verseRef])
+  @@map("concept_occurrences")
+}
+
+/// Content tokens per source verse: the denominator for "readable".
+model SourceVerseTokens {
+  translationId String
+  verseRef      String
+  tokenCount    Int
+
+  index ConceptIndex @relation(fields: [translationId], references: [translationId], onDelete: Cascade)
+
+  @@id([translationId, verseRef])
+  @@map("source_verse_tokens")
+}
+
 model WordlistEntry {
   id         String  @id @default(cuid())
   languageId String
