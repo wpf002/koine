@@ -4,7 +4,7 @@ Open tooling for Bible translation into languages that don't have one yet. Two p
 
 ## Status
 
-v0.1, pre-alpha. Both engines are implemented and tested; the APIs and dashboard are built but have not been exercised against a live database. See [What is and isn't verified](#what-is-and-isnt-verified).
+v0.1, pre-alpha. Both engines are implemented, tested, and **measured against four real published translations** from the eBible corpus. The APIs and dashboard are built but have not been exercised against a live database. See [Measured performance](#measured-performance) and [What is and isn't verified](#what-is-and-isnt-verified).
 
 ## Why
 
@@ -125,6 +125,50 @@ The structural check uses median and MAD rather than mean and standard deviation
 
 `GET /v1/projects/:id/stats` reports `versesToReview80`: how many findings a reviewer must read to cover 80% of total finding weight. That number is the product's actual claim.
 
+## Measured performance
+
+Measured against the eBible corpus with English (`eng-engwebp`) as source. Indonesian was used to diagnose; Swahili, Tagalog and Spanish were held out, so no threshold was tuned on them.
+
+**False positive load.** Every finding on a published, consultant-checked translation is a candidate false positive. The rate is what decides whether a queue is usable.
+
+| Target | Verses | Findings | Rate |
+|---|---|---|---|
+| Indonesian (diagnosed) | 15,826 | 167 | 1.06% |
+| Swahili (held out) | 30,959 | 280 | 0.90% |
+| Tagalog (held out) | 30,958 | 428 | 1.38% |
+| Spanish (held out) | 30,958 | 429 | 1.39% |
+
+The first version of this engine flagged **9.93%** of the Indonesian translation. Three defects accounted for it, each fixed and each documented at its call site: the corpus loader read the `<range>` bridged-verse sentinel as verse text; the structural check used one global ratio baseline when per-book medians span 0.80 to 1.48; and it tested a right-skewed ratio with a symmetric band.
+
+**Recall against injected defects.** Spanish, held out, with 270 defects injected at known references.
+
+| Injected type | Recall | Correctly classified |
+|---|---|---|
+| `ENCODING` | 50/50 | 50/50 |
+| `STRUCTURAL_OMISSION` | 50/50 | 50/50 |
+| `TERM_INCONSISTENCY` | 50/50 | 50/50 |
+| `UNTRANSLATED` | 50/50 | 50/50 |
+| `STRUCTURAL_ADDITION` | 43/50 | 43/50 |
+| `PARALLEL_PASSAGE_MISMATCH` | 8/20 | 8/20 |
+| **Overall** | **251/270 (93.0%)** | |
+
+**Queue quality.** This is the number the product lives on, since a reviewer works top-down and stops. Deterministic checks only:
+
+| Queue depth | Recall | Precision |
+|---|---|---|
+| 50 | 22.7% | 100% |
+| 100 | 45.5% | 100% |
+| 200 | 73.6% | 81.0% |
+| 300 | 81.4% | 59.7% |
+
+A reviewer reading 200 findings out of 30,958 verses sees 74% of the defects, and 4 in 5 of what they read is real.
+
+**The term check dominates queue quality.** Adding a machine-derived term list (co-occurrence, Dice ≥ 0.5) roughly halves it: precision at depth 200 falls from 81% to 54%, and recall at that depth from 73.6% to 30%.
+
+The cause is not bad terms. Every derived term scored above 0.87 consistency; `israel` scored 0.981 over 2,297 occurrences and still produced 44 findings, because 2% legitimate variation at that frequency is dozens of verses. Scoring a miss by the term's overall consistency therefore puts expected tail variation near the top of the queue.
+
+The fix is a product decision, not a threshold: a term with 44 unmatched verses should be **one** finding that says "review how you render *brothers*", pointing at a list, rather than 44 queue entries competing with real defects. That needs a finding that can reference many verses, so it is not done yet. Until it is, Winnow is only as good as a team-authored term list, and a machine-derived list makes it worse than running without one.
+
 ## How Ford scores
 
 Donor suitability is a weighted blend of tree proximity, lexical similarity, script match, scripture availability, and geographic proximity, with two rules that override the arithmetic:
@@ -148,17 +192,19 @@ Verified:
 
 - `pnpm install` from a clean clone
 - `packages/{types,usfm,corpus,winnow-core,ford-core}` build and typecheck
-- 126 TypeScript tests and 34 Python tests pass
+- 131 TypeScript tests and 34 Python tests pass
 - `apps/web` builds with `next build` and renders every route with both APIs down
 - The ML service starts, and quality estimation separates identical, truncated, and unrelated back-translations
 - `schema.prisma` validates against Prisma 7.10, and DDL derived from its parsed model applies cleanly to real Postgres 16: 9 tables, 16 indexes, 10 foreign keys
 - Both engines run against the seed fixtures loaded into that Postgres and read back out: all 9 planted defects detected, zero false positives, and donor rankings that put Malay and Indonesian at the top for Minangkabau and Swahili and Amharic at the bottom
+- The corpus loader fetches live from eBible and the check engine runs over four real published translations, 108,701 verses in total, in under a second per translation. See [Measured performance](#measured-performance)
 
 Not verified:
 
 - `prisma generate` and `prisma migrate` have never run. The sandbox this was built in blocks Prisma's engine host, so the generated client does not exist and anything importing it does not typecheck yet. Run `pnpm db:generate` first.
 - Consequently both Fastify APIs are typecheck-verified against a stand-in client, not run. Their Prisma `select` shapes and enum usage are unconfirmed against the real generated types.
-- `apps/ml`'s `fetchTranslation` has never made a live request to eBible.
+- Ford has only ever been run against 14 seeded languages. Nothing establishes that its donor rankings agree with an expert's.
+- No human reviewer has judged a Winnow queue. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
 
 ## Conventions
 

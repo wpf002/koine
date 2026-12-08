@@ -153,6 +153,21 @@ describe('untranslatedCheck', () => {
     expect(untranslatedCheck.run(ctx([verse({ source: 'anything', draft: null })]))).toEqual([]);
   });
 
+  it('ignores a genealogy whose tokens are all proper nouns', () => {
+    // Identical is correct here: every token is a transliterated name, so the
+    // Tagalog and the English really are the same string.
+    const text = 'Serug, Nahor, Terah,';
+    expect(untranslatedCheck.run(ctx([verse({ source: text, draft: text })]))).toEqual([]);
+    expect(
+      untranslatedCheck.run(ctx([verse({ source: 'Ebal, Abimael, Sheba,', draft: 'Ebal, Abimael, Sheba,' })])),
+    ).toEqual([]);
+  });
+
+  it('still flags a real sentence left untranslated, capitals and all', () => {
+    const text = 'Paul, a servant of Jesus Christ, called to be an apostle of God.';
+    expect(untranslatedCheck.run(ctx([verse({ source: text, draft: text })]))).toHaveLength(1);
+  });
+
   it('ignores a genuine translation', () => {
     const findings = untranslatedCheck.run(
       ctx([verse({ source: 'the light shone in the darkness', draft: 'cahaya bersinar di kegelapan' })]),
@@ -195,6 +210,18 @@ describe('parallelPassageCheck', () => {
       verse({ ref: 'MRK 13:31', book: 'MRK', source: sourceText, draft }),
     ];
     expect(parallelPassageCheck.run(ctx(verses))).toEqual([]);
+  });
+
+  it('catches a reordering, which set overlap alone cannot see', () => {
+    // Same tokens, same counts, opposite order. A set-based comparison scores
+    // this as identical; a reviewer would not.
+    const draft = 'langit dan bumi akan lenyap tetapi firmanku tidak akan lenyap';
+    const reversed = draft.split(' ').reverse().join(' ');
+    const verses = [
+      verse({ ref: 'MAT 24:35', book: 'MAT', source: sourceText, draft }),
+      verse({ ref: 'MRK 13:31', book: 'MRK', source: sourceText, draft: reversed }),
+    ];
+    expect(parallelPassageCheck.run(ctx(verses))).toHaveLength(1);
   });
 
   it('reports each pair once, not once per direction', () => {

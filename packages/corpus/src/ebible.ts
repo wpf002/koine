@@ -49,6 +49,45 @@ export interface ParallelVerse {
   ordinal: number;
   a: string;
   b: string;
+  /**
+   * When a translation bridges several verses into one, this is the span that
+   * was merged to produce the pair, e.g. "ROM 1:1-7". Absent for a 1:1 pair.
+   *
+   * A caller comparing lengths MUST respect this: the merged side holds the
+   * content of every verse in the span, so comparing it against a single
+   * verse of the other side is the wrong comparison.
+   */
+  mergedSpan?: string;
+  /** Number of vref lines this pair consumed. 1 for an ordinary pair. */
+  verseCount: number;
+}
+
+/**
+ * The sentinel the eBible corpus writes on a verse whose text was merged into
+ * an earlier verse.
+ *
+ * Translations that restructure sentences across verse boundaries are common,
+ * and meaning-based translations do it constantly: an Indonesian edition in
+ * the corpus carries 714 of these. The marker is NOT verse text. Treating it
+ * as text is quietly destructive in both directions — the verse holding the
+ * merged content looks many times too long, and every bridged verse after it
+ * looks like a one-word draft. Both then read as structural defects that are
+ * not there.
+ */
+export const RANGE_SENTINEL = '<range>';
+
+export function isRangeMarker(line: string): boolean {
+  return line.trim() === RANGE_SENTINEL;
+}
+
+/** What a single line of a translation file means. */
+type LineKind = 'text' | 'absent' | 'range';
+
+function classify(line: string | undefined): LineKind {
+  const value = (line ?? '').trim();
+  if (value.length === 0) return 'absent';
+  if (value === RANGE_SENTINEL) return 'range';
+  return 'text';
 }
 
 export interface AlignOptions {
@@ -61,6 +100,13 @@ export interface AlignOptions {
   strict?: boolean;
   /** Label used in error messages. */
   label?: string;
+  /**
+   * Merge bridged verse spans into one pair (default). When a translation
+   * bridges MAT 5:1-3, the other side's three verses are concatenated and
+   * compared against the one merged verse, which is the only comparison that
+   * means anything. Turn this off only to inspect the raw line structure.
+   */
+  mergeRanges?: boolean;
 }
 
 /**
@@ -93,9 +139,12 @@ export function parseAlignedText(
     const entry = vrefs[i];
     if (!entry) continue;
     const raw = lines[i] ?? '';
-    const value = raw.trim();
-    if (value.length === 0) continue; // absent from this translation
-    verses.push({ ref: entry.ref, ordinal: entry.ordinal, text: value });
+    const kind = classify(raw);
+    // 'absent' means the translation lacks the verse. 'range' means the text
+    // lives on an earlier verse. Neither carries text of its own, and emitting
+    // the sentinel as a one-token verse is how it ends up misread as a defect.
+    if (kind !== 'text') continue;
+    verses.push({ ref: entry.ref, ordinal: entry.ordinal, text: raw.trim() });
   }
 
   return verses;
@@ -123,19 +172,101 @@ export function alignTranslations(
   const linesA = splitLines(a);
   const linesB = splitLines(b);
   const limit = Math.min(vrefs.length, linesA.length, linesB.length);
+  const merge = options.mergeRanges ?? true;
 
   const pairs: ParallelVerse[] = [];
   for (let i = 0; i < limit; i++) {
     const entry = vrefs[i];
     if (!entry) continue;
-    const textA = (linesA[i] ?? '').trim();
-    if (textA.length === 0) continue;
-    const textB = (linesB[i] ?? '').trim();
-    if (textB.length === 0) continue;
-    pairs.push({ ref: entry.ref, ordinal: entry.ordinal, a: textA, b: textB });
+
+    const kindA = classify(linesA[i]);
+    const kindB = classify(linesB[i]);
+
+    // A span's content sits on its first verse, so a 'range' line here means
+    // the head was already consumed (or is missing on this side). Either way
+    // there is nothing to pair.
+    if (kindA !== 'text' || kindB !== 'text') continue;
+
+    if (!merge) {
+      pairs.push({
+        ref: entry.ref,
+        ordinal: entry.ordinal,
+        a: linesA[i]!.trim(),
+        b: linesB[i]!.trim(),
+        verseCount: 1,
+      });
+      continue;
+    }
+
+    // Walk forward over any bridged verses. Either side may bridge, so the
+    // span runs to the furthest extent of the two runs.
+    let end = i;
+    for (let j = i + 1; j < limit; j++) {
+      const nextA = classify(linesA[j]);
+      const nextB = classify(linesB[j]);
+      if (nextA !== 'range' && nextB !== 'range') break;
+      // A bridged verse on one side must not be paired with real text on the
+      // other, so the span absorbs it and both sides are concatenated.
+      end = j;
+    }
+
+    if (end === i) {
+      pairs.push({
+        ref: entry.ref,
+        ordinal: entry.ordinal,
+        a: linesA[i]!.trim(),
+        b: linesB[i]!.trim(),
+        verseCount: 1,
+      });
+      continue;
+    }
+
+    const textA: string[] = [];
+    const textB: string[] = [];
+    for (let j = i; j <= end; j++) {
+      if (classify(linesA[j]) === 'text') textA.push(linesA[j]!.trim());
+      if (classify(linesB[j]) === 'text') textB.push(linesB[j]!.trim());
+    }
+
+    const last = vrefs[end];
+    const span =
+      last && last.ref !== entry.ref
+        ? `${entry.ref}-${last.ref.split(':')[1] ?? last.ref}`
+        : entry.ref;
+
+    pairs.push({
+      ref: entry.ref,
+      ordinal: entry.ordinal,
+      a: textA.join(' '),
+      b: textB.join(' '),
+      mergedSpan: span,
+      verseCount: end - i + 1,
+    });
+
+    i = end;
   }
 
   return pairs;
+}
+
+/** Counts of each line kind, for sanity-checking a freshly downloaded file. */
+export interface TranslationShape {
+  lines: number;
+  text: number;
+  absent: number;
+  ranges: number;
+}
+
+export function describeTranslation(text: string): TranslationShape {
+  const lines = splitLines(text);
+  const shape: TranslationShape = { lines: lines.length, text: 0, absent: 0, ranges: 0 };
+  for (const line of lines) {
+    const kind = classify(line);
+    if (kind === 'text') shape.text++;
+    else if (kind === 'range') shape.ranges++;
+    else shape.absent++;
+  }
+  return shape;
 }
 
 // ---------------------------------------------------------------------------

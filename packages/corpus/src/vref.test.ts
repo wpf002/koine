@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { alignTranslations, parseAlignedText } from './ebible.js';
+import { alignTranslations, parseAlignedText, describeTranslation } from './ebible.js';
 import {
   assertAligned,
   buildRefIndex,
@@ -163,9 +163,62 @@ describe('line alignment', () => {
     const pairs = alignTranslations(vrefs, a, b);
 
     expect(pairs).toEqual([
-      { ref: 'GEN 1:1', ordinal: vrefs[0]!.ordinal, a: 'a1', b: 'b1' },
-      { ref: 'GEN 1:4', ordinal: vrefs[3]!.ordinal, a: 'a4', b: 'b4' },
+      { ref: 'GEN 1:1', ordinal: vrefs[0]!.ordinal, a: 'a1', b: 'b1', verseCount: 1 },
+      { ref: 'GEN 1:4', ordinal: vrefs[3]!.ordinal, a: 'a4', b: 'b4', verseCount: 1 },
     ]);
+  });
+
+  describe('bridged verses (<range>)', () => {
+    // The corpus writes "<range>" on a verse whose text was merged into an
+    // earlier one. It is a structural marker, not scripture. A published
+    // Indonesian translation in the corpus carries 714 of them, and treating
+    // them as text makes the range head look many times too long while every
+    // bridged verse after it looks like a one-word draft.
+    const vrefs = parseVref(['GEN 1:1', 'GEN 1:2', 'GEN 1:3', 'GEN 1:4'].join('\n'));
+
+    it('never emits the sentinel as verse text', () => {
+      const verses = parseAlignedText(vrefs, ['one', '<range>', '<range>', 'four'].join('\n'));
+      expect(verses.map((v) => v.ref)).toEqual(['GEN 1:1', 'GEN 1:4']);
+      expect(verses.some((v) => v.text.includes('<range>'))).toBe(false);
+    });
+
+    it('merges the other side across the span so the comparison is like-for-like', () => {
+      const a = ['a1', 'a2', 'a3', 'a4'].join('\n');
+      const b = ['b1', '<range>', '<range>', 'b4'].join('\n');
+      const pairs = alignTranslations(vrefs, a, b);
+
+      expect(pairs).toHaveLength(2);
+      expect(pairs[0]).toMatchObject({
+        ref: 'GEN 1:1',
+        a: 'a1 a2 a3',
+        b: 'b1',
+        mergedSpan: 'GEN 1:1-3',
+        verseCount: 3,
+      });
+      expect(pairs[1]).toMatchObject({ ref: 'GEN 1:4', a: 'a4', b: 'b4', verseCount: 1 });
+    });
+
+    it('merges a span on either side', () => {
+      const a = ['a1', '<range>', 'a3', 'a4'].join('\n');
+      const b = ['b1', 'b2', 'b3', 'b4'].join('\n');
+      const pairs = alignTranslations(vrefs, a, b);
+      expect(pairs[0]).toMatchObject({ a: 'a1', b: 'b1 b2', verseCount: 2 });
+    });
+
+    it('leaves the raw line structure alone when merging is turned off', () => {
+      const a = ['a1', 'a2'].join('\n');
+      const b = ['b1', '<range>'].join('\n');
+      const vs = parseVref(['GEN 1:1', 'GEN 1:2'].join('\n'));
+      const pairs = alignTranslations(vs, a, b, { mergeRanges: false });
+      // The sentinel is still not text, so 1:2 simply has no pair.
+      expect(pairs).toHaveLength(1);
+      expect(pairs[0]!.verseCount).toBe(1);
+    });
+
+    it('reports the shape of a file so a bad download is visible', () => {
+      const shape = describeTranslation(['one', '', '<range>', 'four'].join('\n'));
+      expect(shape).toEqual({ lines: 4, text: 2, absent: 1, ranges: 1 });
+    });
   });
 
   it('parses a file whose every line is blank without producing verses', () => {
