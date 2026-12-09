@@ -79,6 +79,7 @@ export default async function LanguagePage({ params }: { params: Promise<{ iso: 
   const language = languageResult.data;
   const donors = donorsResult.ok ? (donorsResult.data.donors ?? donorsResult.data.items ?? []) : [];
   const texts = await donorTexts(donors);
+  const allThin = donors.length > 0 && donors.every(isThin);
 
   return (
     <>
@@ -88,14 +89,23 @@ export default async function LanguagePage({ params }: { params: Promise<{ iso: 
           eyebrow="Target Language"
           title={language.name}
           backTo={{ href: '/languages', label: 'Languages' }}
-          aside={<TargetSummary language={language} />}
         />
+        <TargetSummary language={language} />
 
         <section className={styles.section} aria-labelledby="donors-title">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle} id="donors-title">
               Bibles to Adapt From
             </h2>
+            {allThin && (
+              <span
+                className={styles.thin}
+                tabIndex={0}
+                title={`No wordlist yet. Fewer than ${THIN_EVIDENCE_THRESHOLD} concepts are shared with any donor, so each match rests on family tree, script and Scripture. The order holds; the numbers are rough. Upload a wordlist below to sharpen it.`}
+              >
+                Estimate
+              </span>
+            )}
             {donorsResult.ok && donorsResult.data.computedAt && (
               <span className={styles.sectionMeta}>
                 Computed {new Date(donorsResult.data.computedAt).toLocaleDateString()}
@@ -104,7 +114,7 @@ export default async function LanguagePage({ params }: { params: Promise<{ iso: 
           </div>
 
           {donorsResult.ok ? (
-            <DonorList donors={donors} texts={texts} target={language} />
+            <DonorList donors={donors} texts={texts} target={language} allThin={allThin} />
           ) : (
             <ServiceDown problem={donorsResult.problem} />
           )}
@@ -135,50 +145,66 @@ export default async function LanguagePage({ params }: { params: Promise<{ iso: 
 // Target summary
 // ---------------------------------------------------------------------------
 
+const SCRIPT_NAMES = new Intl.DisplayNames(['en'], { type: 'script' });
+
+function scriptName(code: string | null | undefined): string {
+  if (!code) return 'Unknown';
+  return SCRIPT_NAMES.of(code) ?? code;
+}
+
 function TargetSummary({ language }: { language: LanguageSummary }) {
+  const concepts = language.wordlistConceptCount;
   return (
     <dl className={styles.summary}>
-      <div>
-        <dt>ISO 639-3</dt>
-        <dd className="mono">{language.iso}</dd>
+      <div className={styles.fact}>
+        <dt>ISO</dt>
+        <dd className={styles.factMono}>{language.iso}</dd>
       </div>
-      <div>
+      <div className={styles.fact}>
         <dt>Family</dt>
         <dd>{language.family ?? 'Unclassified'}</dd>
       </div>
-      <div>
+      <div className={styles.fact}>
         <dt>Script</dt>
-        <dd>{language.script ?? 'Unknown'}</dd>
+        <dd title={language.script ?? undefined}>{scriptName(language.script)}</dd>
       </div>
       {typeof language.speakers === 'number' && (
-        <div>
+        <div className={styles.fact}>
           <dt>Speakers</dt>
-          <dd>{compactNumber(language.speakers)}</dd>
+          <dd className={styles.factNumber}>{compactNumber(language.speakers)}</dd>
         </div>
       )}
-      {typeof language.wordlistConceptCount === 'number' && (
-        <div>
+      {typeof concepts === 'number' && (
+        <div className={styles.fact}>
           <dt>Wordlist</dt>
-          <dd>{integer(language.wordlistConceptCount)} Concepts</dd>
+          <dd className={cx(concepts === 0 && styles.factEmpty)}>
+            {concepts === 0 ? 'None' : `${integer(concepts)} Concepts`}
+          </dd>
         </div>
       )}
-      <div>
+      <div className={styles.fact}>
         <dt>Scripture</dt>
-        <dd>
+        <dd className={styles.factStack}>
           <ScriptureBadge status={language.scriptureStatus} />
-          {language.scriptureSource ? ` · ${language.scriptureSource}` : ''}
+          {language.scriptureSource && (
+            <span className={styles.factSource}>{language.scriptureSource}</span>
+          )}
         </dd>
       </div>
       {language.ancestry && language.ancestry.length > 0 && (
-        <div>
+        <div className={cx(styles.fact, styles.factWide)}>
           <dt>Classification</dt>
-          <dd className={styles.ancestry}>
-            {language.ancestry.map((node, index) => (
-              <span key={node}>
-                {index > 0 && <span className={styles.ancestrySep}>›</span>}
-                {node}
-              </span>
-            ))}
+          <dd>
+            <ol className={styles.ancestry}>
+              {language.ancestry.map((node, index) => (
+                <li
+                  key={node}
+                  className={cx(index === language.ancestry!.length - 1 && styles.ancestryLeaf)}
+                >
+                  {node}
+                </li>
+              ))}
+            </ol>
           </dd>
         </div>
       )}
@@ -206,10 +232,13 @@ function DonorList({
   donors,
   texts,
   target,
+  allThin,
 }: {
   donors: DonorRanking[];
   texts: Map<string, CorpusTranslation> | null;
   target: LanguageSummary;
+  /** When every donor is thin the section head says so once, so rows skip the marker. */
+  allThin: boolean;
 }) {
   if (donors.length === 0) {
     return (
@@ -221,39 +250,46 @@ function DonorList({
   }
 
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.donorTable}>
-        <caption className="visually-hidden">Bibles to adapt from, ranked by suitability</caption>
-        <thead>
-          <tr>
-            <th scope="col" className={styles.rankCell}>
-              #
-            </th>
-            <th scope="col">Donor</th>
-            <th scope="col" className={styles.numeric}>
-              Score
-            </th>
-            {texts && (
-              <th scope="col" title="The fullest openly licensed Bible in the eBible corpus">
-                Source Text
+    <>
+      <div className={styles.tableWrap}>
+        <table className={styles.donorTable}>
+          <caption className="visually-hidden">Bibles to adapt from, ranked by suitability</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={styles.rankCell}>
+                #
               </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {donors.map((donor, index) => (
-            <DonorRow
-              key={donor.donorIso}
-              donor={donor}
-              rank={index + 1}
-              text={texts ? (texts.get(donor.donorIso) ?? null) : undefined}
-              target={target}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+              <th scope="col">Donor</th>
+              <th scope="col" className={styles.matchHead}>
+                Match
+              </th>
+              {texts && (
+                <th scope="col" title="The fullest openly licensed Bible in the eBible corpus">
+                  Source Text
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {donors.map((donor, index) => (
+              <DonorRow
+                key={donor.donorIso}
+                donor={donor}
+                rank={index + 1}
+                text={texts ? (texts.get(donor.donorIso) ?? null) : undefined}
+                target={target}
+                markThin={!allThin && isThin(donor)}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
+}
+
+function isThin(donor: DonorRanking): boolean {
+  return donor.evidenceCount < THIN_EVIDENCE_THRESHOLD;
 }
 
 function DonorRow({
@@ -261,14 +297,16 @@ function DonorRow({
   rank,
   text,
   target,
+  markThin,
 }: {
   donor: DonorRanking;
   rank: number;
+  /** Per-row marker, used only when some donors have enough evidence and some do not. */
+  markThin: boolean;
   /** undefined when the corpus lookup failed and the column is hidden. */
   text: CorpusTranslation | null | undefined;
   target: LanguageSummary;
 }) {
-  const thin = donor.evidenceCount < THIN_EVIDENCE_THRESHOLD;
   return (
     <tr className={cx(rank === 1 && donor.score > 0 && styles.donorTop)}>
       <td className={styles.rankCell}>{rank}</td>
@@ -280,19 +318,24 @@ function DonorRow({
           {withoutNamePrefix(donor.rationale, donor.donorName)}
         </span>
       </th>
-      <td
-        className={cx(styles.numeric, styles.scoreCell, donor.score === 0 && styles.scoreZero)}
-        title={componentSummary(donor.components)}
-      >
-        {thin && (
-          <span
-            className={styles.thin}
-            title={`${integer(donor.evidenceCount)} shared wordlist concepts. Below ${THIN_EVIDENCE_THRESHOLD}, the score rests on family tree and Scripture alone.`}
-          >
-            Thin
+      <td className={styles.matchCell} title={componentSummary(donor.components)}>
+        <div className={cx(styles.match, donor.score === 0 && styles.scoreZero)}>
+          {markThin && (
+            <span
+              className={styles.thin}
+              title={`${integer(donor.evidenceCount)} shared wordlist concepts. Below ${THIN_EVIDENCE_THRESHOLD}, the match rests on family tree, script and Scripture.`}
+            >
+              Estimate
+            </span>
+          )}
+          <span className={styles.matchTrack} aria-hidden="true">
+            <span
+              className={styles.matchFill}
+              style={{ transform: `scaleX(${Math.min(1, Math.max(0, donor.score))})` }}
+            />
           </span>
-        )}
-        {donor.score.toFixed(2)}
+          <span className={styles.matchValue}>{donor.score.toFixed(2)}</span>
+        </div>
       </td>
       {text !== undefined && (
         <td>
