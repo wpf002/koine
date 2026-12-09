@@ -99,79 +99,6 @@
   font-weight: 400;
 }
 
-.componentHead {
-  width: 40%;
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-1) var(--s-3);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.legendItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  cursor: help;
-}
-
-.swatch {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 2px;
-}
-
-.componentWeight {
-  font-family: var(--font-mono);
-  font-weight: 400;
-  color: var(--ink-faint);
-}
-
-.compBar {
-  display: flex;
-  gap: 2px;
-  height: 0.875rem;
-  min-width: 12rem;
-}
-
-.compSegment {
-  border-radius: 2px;
-}
-
-.compRemainder {
-  border-radius: 2px;
-  background: var(--surface-sunken);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.swatch[data-component='lexicalSimilarity'],
-.compSegment[data-component='lexicalSimilarity'] {
-  background: var(--comp-lexical);
-}
-
-.swatch[data-component='treeProximity'],
-.compSegment[data-component='treeProximity'] {
-  background: var(--comp-tree);
-}
-
-.swatch[data-component='scriptureWeight'],
-.compSegment[data-component='scriptureWeight'] {
-  background: var(--comp-scripture);
-}
-
-.swatch[data-component='scriptMatch'],
-.compSegment[data-component='scriptMatch'] {
-  background: var(--comp-script);
-}
-
-.swatch[data-component='geoProximity'],
-.compSegment[data-component='geoProximity'] {
-  background: var(--comp-geography);
-}
-
 .donorTop {
   background: var(--accent-soft);
 }
@@ -262,30 +189,6 @@
   color: var(--positive);
 }
 
-/* --- Plan stats --------------------------------------------------------- */
-
-.planStats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-6);
-  margin: 0 0 var(--s-5);
-}
-
-.planStats div dt {
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-faint);
-}
-
-.planStats div dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 /* --- Plan table --------------------------------------------------------- */
 
 .tableWrap {
@@ -343,18 +246,6 @@
 
 .gloss {
   font-weight: 500;
-}
-
-.conceptKey {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--ink-faint);
-}
-
-.domain {
-  color: var(--ink-muted);
-  font-size: var(--text-xs);
 }
 
 .keyTerm {

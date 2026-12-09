@@ -18,10 +18,8 @@ import type {
   MeasuredElicitationItem,
 } from '@/lib/contracts';
 import {
-  COMPONENT_BLURB,
   COMPONENT_LABEL,
   COMPONENT_ORDER,
-  COMPONENT_WEIGHT,
   compactNumber,
   integer,
   percent,
@@ -96,7 +94,7 @@ export default async function LanguagePage({ params }: { params: Promise<{ iso: 
         <section className={styles.section} aria-labelledby="donors-title">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle} id="donors-title">
-              Donor Languages
+              Bibles to Adapt From
             </h2>
             {donorsResult.ok && donorsResult.data.computedAt && (
               <span className={styles.sectionMeta}>
@@ -115,7 +113,7 @@ export default async function LanguagePage({ params }: { params: Promise<{ iso: 
         <section className={styles.section} aria-labelledby="plan-title">
           <div className={styles.sectionHead}>
             <h2 className={styles.sectionTitle} id="plan-title">
-              Elicitation Plan
+              Words to Collect First
             </h2>
             <span className={styles.headAction}>
               <WordlistUpload iso={language.iso} />
@@ -225,35 +223,13 @@ function DonorList({
   return (
     <div className={styles.tableWrap}>
       <table className={styles.donorTable}>
-        <caption className="visually-hidden">
-          Donor languages ranked by suitability, with the five score components
-        </caption>
+        <caption className="visually-hidden">Bibles to adapt from, ranked by suitability</caption>
         <thead>
           <tr>
             <th scope="col" className={styles.rankCell}>
               #
             </th>
             <th scope="col">Donor</th>
-            <th scope="col" className={styles.componentHead}>
-              <span className={styles.legend}>
-                {COMPONENT_ORDER.map((key) => (
-                  <span key={key} className={styles.legendItem} title={COMPONENT_BLURB[key]}>
-                    <span className={styles.swatch} data-component={key} aria-hidden="true" />
-                    {COMPONENT_LABEL[key]}
-                    <span className={styles.componentWeight}>
-                      ×{COMPONENT_WEIGHT[key].toFixed(2)}
-                    </span>
-                  </span>
-                ))}
-              </span>
-            </th>
-            <th
-              scope="col"
-              className={styles.numeric}
-              title={`Shared wordlist concepts. Below ${THIN_EVIDENCE_THRESHOLD}, lexical weight shifts to genealogy and the score is shrunk.`}
-            >
-              Evidence
-            </th>
             <th scope="col" className={styles.numeric}>
               Score
             </th>
@@ -304,14 +280,18 @@ function DonorRow({
           {withoutNamePrefix(donor.rationale, donor.donorName)}
         </span>
       </th>
-      <td>
-        <ComponentBar components={donor.components} />
-      </td>
-      <td className={styles.numeric}>
-        {integer(donor.evidenceCount)}
-        {thin && <span className={styles.thin}>Thin</span>}
-      </td>
-      <td className={cx(styles.numeric, styles.scoreCell, donor.score === 0 && styles.scoreZero)}>
+      <td
+        className={cx(styles.numeric, styles.scoreCell, donor.score === 0 && styles.scoreZero)}
+        title={componentSummary(donor.components)}
+      >
+        {thin && (
+          <span
+            className={styles.thin}
+            title={`${integer(donor.evidenceCount)} shared wordlist concepts. Below ${THIN_EVIDENCE_THRESHOLD}, the score rests on family tree and Scripture alone.`}
+          >
+            Thin
+          </span>
+        )}
         {donor.score.toFixed(2)}
       </td>
       {text !== undefined && (
@@ -345,41 +325,9 @@ function withoutNamePrefix(rationale: string, name: string): string {
   return rationale.startsWith(prefix) ? rationale.slice(prefix.length) : rationale;
 }
 
-/**
- * The five components as one bar: each segment is a component's value times
- * its weight, so the segments show what each contributed and the empty end
- * shows what the donor could not earn. The score itself can differ, because
- * thin evidence shifts and shrinks the weights.
- */
-function ComponentBar({ components }: { components: DonorComponents }) {
-  const summary = COMPONENT_ORDER.map(
-    (key) => `${COMPONENT_LABEL[key]} ${components[key].toFixed(2)}`,
-  ).join(', ');
-  return (
-    <div className={styles.compBar} role="img" aria-label={summary}>
-      {COMPONENT_ORDER.map((key) => {
-        const share = components[key] * COMPONENT_WEIGHT[key];
-        return (
-          <span
-            key={key}
-            className={styles.compSegment}
-            data-component={key}
-            style={{ flexGrow: share, flexBasis: 0 }}
-            title={`${COMPONENT_LABEL[key]}: ${components[key].toFixed(2)}`}
-          />
-        );
-      })}
-      <span
-        className={styles.compRemainder}
-        style={{
-          flexGrow: COMPONENT_ORDER.reduce(
-            (rest, key) => rest - components[key] * COMPONENT_WEIGHT[key],
-            1,
-          ),
-          flexBasis: 0,
-        }}
-      />
-    </div>
+function componentSummary(components: DonorComponents): string {
+  return COMPONENT_ORDER.map((key) => `${COMPONENT_LABEL[key]} ${components[key].toFixed(2)}`).join(
+    ' · ',
   );
 }
 
@@ -399,36 +347,16 @@ function ElicitationPlan({ plan }: { plan: ElicitationResponse }) {
 
   return (
     <>
-      <div className={cx(styles.notice, !isApproximation && styles.noticeOk)}>
-        <span className={styles.noticeLabel}>{isApproximation ? 'Approximate' : 'Measured'}</span>
-        <p>
-          {isApproximation
+      <p
+        className={cx(styles.notice, !isApproximation && styles.noticeOk)}
+        title={
+          isApproximation
             ? 'Order is reliable. Percentages are estimates from concept frequency, not a loaded corpus.'
-            : `Measured against ${plan.source?.translationId ?? 'the source corpus'}, verse by verse.`}
-        </p>
-      </div>
-
-      <dl className={styles.planStats}>
-        <div>
-          <dt>Concepts Planned</dt>
-          <dd>{integer(items.length)}</dd>
-        </div>
-        {typeof plan.tokenCoverage === 'number' && (
-          <div>
-            <dt>Token Coverage</dt>
-            <dd>{percent(plan.tokenCoverage, 1)}</dd>
-          </div>
-        )}
-        {typeof plan.readableVerses === 'number' && (
-          <div>
-            <dt>Verses Readable</dt>
-            <dd>
-              {integer(plan.readableVerses)}
-              {typeof plan.totalVerses === 'number' ? ` / ${integer(plan.totalVerses)}` : ''}
-            </dd>
-          </div>
-        )}
-      </dl>
+            : `Measured against ${plan.source?.translationId ?? 'the source corpus'}, verse by verse.`
+        }
+      >
+        <span className={styles.noticeLabel}>{isApproximation ? 'Approximate' : 'Measured'}</span>
+      </p>
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
@@ -439,21 +367,12 @@ function ElicitationPlan({ plan }: { plan: ElicitationResponse }) {
             <tr>
               <th scope="col">#</th>
               <th scope="col">Concept</th>
-              <th scope="col">Domain</th>
-              <th scope="col" className={styles.numeric}>
-                Marginal
-              </th>
               {!isApproximation && (
                 <th scope="col" className={styles.numeric}>
                   Verses
                 </th>
               )}
-              {!isApproximation && (
-                <th scope="col" className={styles.numeric}>
-                  New Readable
-                </th>
-              )}
-              <th scope="col">Cumulative Coverage</th>
+              <th scope="col">Scripture Covered</th>
             </tr>
           </thead>
           <tbody>
@@ -487,12 +406,8 @@ function PlanRow({ item, measured }: { item: MeasuredElicitationItem; measured: 
             Key Term
           </span>
         )}
-        <span className={styles.conceptKey}>{item.conceptKey}</span>
       </td>
-      <td className={styles.domain}>{item.domain ?? '—'}</td>
-      <td className={styles.numeric}>{integer(item.marginalCoverage)}</td>
       {measured && <td className={styles.numeric}>{integer(item.verseCount ?? 0)}</td>}
-      {measured && <td className={styles.numeric}>{integer(item.newlyReadableVerses)}</td>}
       <td className={styles.coverageCell}>
         <div className={styles.coverageBar}>
           <div className={styles.coverageFill} style={{ width: `${coverage * 100}%` }} />

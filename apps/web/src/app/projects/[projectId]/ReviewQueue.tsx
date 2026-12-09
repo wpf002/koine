@@ -21,8 +21,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CHECK_TYPES, FINDING_STATUSES, SEVERITIES } from '@koine/types';
-import type { CheckType, FindingStatus, Severity } from '@koine/types';
+import { CHECK_TYPES, FINDING_STATUSES } from '@koine/types';
+import type { CheckType, FindingStatus } from '@koine/types';
 import { request, WINNOW } from '@/lib/api';
 import {
   normalizeFinding,
@@ -34,7 +34,7 @@ import {
   type RawQueueFinding,
   type VerdictImportResponse,
 } from '@/lib/contracts';
-import { CHECK_META, integer, percent, SEVERITY_LABEL, STATUS_LABEL } from '@/lib/domain';
+import { CHECK_META, integer, percent, STATUS_LABEL } from '@/lib/domain';
 import { cx } from '@/lib/cx';
 import { CheckBadge, SeverityBadge, StatusBadge } from '@/components/Badge';
 import { BookMap, type MapVerse } from '@/components/BookMap';
@@ -55,17 +55,13 @@ function isResolved(status: FindingStatus): boolean {
 
 interface Filters {
   checkType: CheckType | 'ALL';
-  severity: Severity | 'ALL';
   status: FindingStatus | 'ALL';
-  minScore: number;
 }
 
 const DEFAULT_FILTERS: Filters = {
   checkType: 'ALL',
-  severity: 'ALL',
   // Defaults to ALL, not OPEN, so accepting a finding does not make it vanish.
   status: 'ALL',
-  minScore: 0,
 };
 
 export interface ReviewQueueProps {
@@ -102,6 +98,7 @@ export function ReviewQueue(props: ReviewQueueProps) {
     return top?.id ?? null;
   });
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [pending, setPending] = useState<Set<string>>(new Set());
@@ -147,9 +144,7 @@ export function ReviewQueue(props: ReviewQueueProps) {
       findings
         .filter((finding) => {
           if (filters.checkType !== 'ALL' && finding.checkType !== filters.checkType) return false;
-          if (filters.severity !== 'ALL' && finding.severity !== filters.severity) return false;
           if (filters.status !== 'ALL' && finding.status !== filters.status) return false;
-          if (finding.score < filters.minScore) return false;
           return true;
         })
         // The API returns ranked order, but pages arrive separately and later
@@ -389,11 +384,7 @@ export function ReviewQueue(props: ReviewQueueProps) {
     [findings],
   );
 
-  const filtersActive =
-    filters.checkType !== 'ALL' ||
-    filters.severity !== 'ALL' ||
-    filters.status !== 'ALL' ||
-    filters.minScore > 0;
+  const filtersActive = filters.checkType !== 'ALL' || filters.status !== 'ALL';
 
   return (
     <div className={styles.screen}>
@@ -435,31 +426,26 @@ export function ReviewQueue(props: ReviewQueueProps) {
         {props.stats?.humanPrecision && <HumanPrecisionStat result={props.stats.humanPrecision} />}
 
         <div className={styles.toolbarActions}>
-          <button
-            type="button"
-            className="btn btn--quiet"
-            onClick={() => setShowShortcuts(true)}
-            aria-haspopup="dialog"
-          >
-            Shortcuts <kbd className={styles.kbd}>?</kbd>
-          </button>
           {props.stats?.runId && (
-            <a
-              className="btn btn--quiet"
-              href={`${WINNOW.baseUrl.replace(/\/$/, '')}/v1/projects/${props.projectId}/findings.csv`}
-            >
-              Export CSV
-            </a>
+            <details className={styles.more}>
+              <summary className="btn btn--quiet">More</summary>
+              <div className={styles.moreMenu}>
+                <a
+                  className="btn btn--quiet"
+                  href={`${WINNOW.baseUrl.replace(/\/$/, '')}/v1/projects/${props.projectId}/findings.csv`}
+                >
+                  Export CSV
+                </a>
+                <VerdictImport projectId={props.projectId} onImported={applyImported} />
+                <DraftUpload projectId={props.projectId} kind="revision" />
+              </div>
+            </details>
           )}
-          {props.stats?.runId && (
-            <VerdictImport projectId={props.projectId} onImported={applyImported} />
-          )}
-          {props.stats?.runId && <DraftUpload projectId={props.projectId} kind="revision" />}
           <RunChecksButton projectId={props.projectId} hasRun={props.stats?.runId != null} />
         </div>
       </div>
 
-      {props.map && props.map.flagged.length > 0 && (
+      {showMap && props.map && props.map.flagged.length > 0 && (
         <section className={styles.overview} aria-label="Coverage and book map">
           <div className={styles.overviewCurve}>
             <h2 className={styles.overviewTitle}>Coverage</h2>
@@ -512,26 +498,6 @@ export function ReviewQueue(props: ReviewQueueProps) {
         </label>
 
         <label className={styles.field}>
-          Severity
-          <select
-            value={filters.severity}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                severity: event.target.value as Filters['severity'],
-              }))
-            }
-          >
-            <option value="ALL">All</option>
-            {SEVERITIES.map((severity) => (
-              <option key={severity} value={severity}>
-                {SEVERITY_LABEL[severity]}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className={styles.field}>
           Status
           <select
             value={filters.status}
@@ -551,34 +517,29 @@ export function ReviewQueue(props: ReviewQueueProps) {
           </select>
         </label>
 
-        <label className={styles.field}>
-          Min Score
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={filters.minScore}
-            onChange={(event) =>
-              setFilters((current) => ({ ...current, minScore: Number(event.target.value) }))
-            }
-          />
-          <span className={styles.scoreValue}>{filters.minScore.toFixed(2)}</span>
-        </label>
-
         {filtersActive && (
           <button
             type="button"
             className={styles.reset}
             onClick={() => setFilters(DEFAULT_FILTERS)}
           >
-            Reset filters
+            Reset Filters
+          </button>
+        )}
+
+        {props.map && props.map.flagged.length > 0 && (
+          <button
+            type="button"
+            className={styles.reset}
+            aria-expanded={showMap}
+            onClick={() => setShowMap((open) => !open)}
+          >
+            {showMap ? 'Hide Map' : 'Show Map'}
           </button>
         )}
 
         <p className={styles.filterCount}>
-          {integer(visible.length)} shown · {integer(findings.length)} loaded
-          {cursor !== null ? ` of ${integer(totalFindings)}` : ''}
+          {integer(visible.length)} of {integer(totalFindings)}
         </p>
       </div>
 

@@ -95,31 +95,6 @@ export const COMPONENT_LABEL = {
 
 export type ComponentKey = keyof typeof COMPONENT_LABEL;
 
-/** Why each component moves the score, shown on hover and to screen readers. */
-export const COMPONENT_BLURB: Record<ComponentKey, string> = {
-  treeProximity: 'How much of the two classification paths is shared, root first.',
-  lexicalSimilarity: 'Mean similarity over the concepts both wordlists cover.',
-  scriptMatch: 'Same writing system, so the existing text can be reused directly.',
-  scriptureWeight: 'How complete the donor’s own scripture is. Nothing to adapt scores zero.',
-  geoProximity: 'Great-circle distance, a proxy for contact and shared borrowing.',
-};
-
-/**
- * Mirrors DEFAULT_WEIGHTS in @koine/ford-core.
- *
- * Duplicated rather than imported so the dashboard does not take a dependency
- * on the engine package purely to print five labels. The tradeoff is that
- * these must be changed together — which is why the weights are shown to the
- * user at all: a breakdown whose weights are invisible is not a breakdown.
- */
-export const COMPONENT_WEIGHT: Record<ComponentKey, number> = {
-  lexicalSimilarity: 0.4,
-  treeProximity: 0.25,
-  scriptureWeight: 0.2,
-  scriptMatch: 0.1,
-  geoProximity: 0.05,
-};
-
 /** Below this many shared concepts Ford shrinks the lexical term toward tree. */
 export const THIN_EVIDENCE_THRESHOLD = 20;
 
