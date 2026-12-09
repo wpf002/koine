@@ -15,3 +15,4 @@
 export * from './lexical.js';
 export * from './rank.js';
 export * from './elicitation.js';
+export * from './wordlist.js';

@@ -55,7 +55,8 @@ model Language {
   wordlist       WordlistEntry[]
   donorsForMe    DonorCandidate[] @relation("target")
   targetsIServe  DonorCandidate[] @relation("donor")
-  projects       Project[]
+  projects       Project[] @relation("target")
+  donorProjects  Project[] @relation("donor")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -88,6 +89,49 @@ model Concept {
 
   @@index([corpusFrequency])
   @@map("concepts")
+}
+
+/// A verse-by-verse concept index over one source translation, built by
+/// `pnpm db:concept-index`. Occurrences are keyed by concept key rather than a
+/// foreign key on purpose: the seed deletes and reinserts concepts by key, and
+/// the index (a 30k-verse fetch to rebuild) should survive that.
+model ConceptIndex {
+  /// eBible corpus id of the source translation, e.g. "eng-engwebp".
+  translationId String   @id
+  builtAt       DateTime @default(now())
+  verseCount    Int
+  tokenCount    Int
+
+  occurrences ConceptOccurrence[]
+  verses      SourceVerseTokens[]
+
+  @@map("concept_indexes")
+}
+
+model ConceptOccurrence {
+  id            String @id @default(cuid())
+  translationId String
+  conceptKey    String
+  verseRef      String
+  /// Source content tokens this concept accounts for in this verse.
+  count         Int
+
+  index ConceptIndex @relation(fields: [translationId], references: [translationId], onDelete: Cascade)
+
+  @@unique([translationId, conceptKey, verseRef])
+  @@map("concept_occurrences")
+}
+
+/// Content tokens per source verse: the denominator for "readable".
+model SourceVerseTokens {
+  translationId String
+  verseRef      String
+  tokenCount    Int
+
+  index ConceptIndex @relation(fields: [translationId], references: [translationId], onDelete: Cascade)
+
+  @@id([translationId, verseRef])
+  @@map("source_verse_tokens")
 }
 
 model WordlistEntry {
@@ -144,8 +188,16 @@ model Project {
   targetLangId String
   /// Human label for the source text, e.g. "UST English" or "Indonesian TB".
   sourceLabel  String
+  /// The language the source Bible is in, when the project was started from a
+  /// Ford donor ranking. Null for a USFM import, where the team names the source.
+  donorLangId  String?
+  /// eBible corpus id of the source text, e.g. "ind-indayt". Null for USFM imports.
+  sourceTranslationId String?
+  /// eBible corpus id of the draft, when the draft came from the corpus.
+  draftTranslationId  String?
 
-  targetLang Language    @relation(fields: [targetLangId], references: [id])
+  targetLang Language    @relation("target", fields: [targetLangId], references: [id])
+  donorLang  Language?   @relation("donor", fields: [donorLangId], references: [id])
   verses     Verse[]
   terms      TermEntry[]
   runs       CheckRun[]
@@ -154,6 +206,7 @@ model Project {
   updatedAt DateTime @updatedAt
 
   @@index([targetLangId])
+  @@index([donorLangId])
   @@map("projects")
 }
 
@@ -173,6 +226,8 @@ model Verse {
   draft     String?
   /// Back-translation of the draft into the source language, if produced.
   backTrans String?
+  /// The team's revised text, for verses a revision has reached.
+  revision  String?
 
   project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   findings Finding[]
@@ -236,6 +291,7 @@ enum CheckType {
   UNTRANSLATED
   ENCODING
   SEMANTIC_DRIFT
+  REVISION_SWAP
 }
 
 enum Severity {

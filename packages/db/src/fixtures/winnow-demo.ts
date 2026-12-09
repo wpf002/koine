@@ -85,10 +85,10 @@ export interface DemoTerm {
 }
 
 export const DEMO_PROJECT = {
-  name: 'Winnow demo — Mark 1–2 sample',
+  name: 'Mark 1–2 Demo',
   /** ISO of the target language; must exist in languages.ts. */
   targetLangIso: 'kvr',
-  sourceLabel: 'Demo English source (plain-English rendering)',
+  sourceLabel: 'Plain English (Demo)',
 } as const;
 
 // ---------------------------------------------------------------------------

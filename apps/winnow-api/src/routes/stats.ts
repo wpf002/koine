@@ -3,6 +3,7 @@
  */
 
 import { prisma } from '@koine/db';
+import { humanPrecision } from '@koine/winnow-core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { notFound } from '../lib/errors.js';
@@ -36,6 +37,7 @@ export const statsRoutes: FastifyPluginAsync = async (app) => {
         byStatus: [],
         versesToReview80: 0,
         triage: emptyTriage(),
+        humanPrecision: humanPrecision([]),
       };
     }
 
@@ -49,7 +51,7 @@ export const statsRoutes: FastifyPluginAsync = async (app) => {
       prisma.finding.findMany({
         where: { runId: run.id },
         orderBy: [{ score: 'desc' }, { id: 'asc' }],
-        select: { score: true, verseId: true },
+        select: { score: true, verseId: true, checkType: true, status: true },
       }),
     ]);
 
@@ -70,6 +72,9 @@ export const statsRoutes: FastifyPluginAsync = async (app) => {
       // on the screen; `triage` below is the working that produced it.
       versesToReview80: triage.versesToReview80,
       triage,
+      // Same order as the queue, so depth N means the first N rows a
+      // reviewer saw.
+      humanPrecision: humanPrecision(scored),
     };
   });
 };

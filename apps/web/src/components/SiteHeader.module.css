@@ -1,18 +1,22 @@
+/*
+ * An ink band, so every page has one dark anchor above a light working area,
+ * the way a manuscript's rubricated heading sits above its text block.
+ */
 .header {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  backdrop-filter: saturate(180%) blur(12px);
-  border-bottom: 1px solid var(--line);
+  background: var(--band);
+  color: var(--on-band);
 }
 
 .inner {
   max-width: var(--container);
   margin: 0 auto;
-  padding: var(--s-3) var(--s-5);
+  padding: 0 var(--s-5);
+  height: 3.75rem;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--s-6);
 }
 
@@ -23,53 +27,93 @@
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px;
   font-family: var(--font-serif);
-  font-size: var(--text-md);
-  font-weight: 600;
+  font-size: 1.375rem;
+  font-weight: 500;
   letter-spacing: -0.01em;
-  color: var(--ink);
+  color: var(--on-band);
   text-decoration: none;
 }
 
 .brand:hover {
-  color: var(--ink);
+  color: var(--on-band);
 }
 
 .mark {
-  color: var(--accent-ink);
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--on-band) 30%, transparent);
+  color: var(--on-band-accent);
+  background: var(--band-raised);
+  font-style: italic;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding-bottom: 0.15rem;
 }
 
 .nav {
   display: flex;
-  gap: var(--s-4);
+  align-items: center;
+  gap: var(--s-1);
   margin-left: auto;
 }
 
-.link {
-  padding: var(--s-1) 0;
+.link,
+.source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border-radius: 999px;
   font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--ink-muted);
+  font-weight: 600;
+  color: var(--on-band-muted);
   text-decoration: none;
-  border-bottom: 2px solid transparent;
+  transition:
+    color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
 }
 
-.link:hover {
-  color: var(--ink);
+.link:hover,
+.source:hover {
+  color: var(--on-band);
+  background: var(--band-raised);
 }
 
-.active {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
+.active,
+.active:hover {
+  color: var(--band);
+  background: var(--on-band);
+}
+
+.source {
+  margin-left: var(--s-3);
+}
+
+.link:focus-visible,
+.source:focus-visible,
+.brand:focus-visible {
+  outline-color: var(--on-band);
 }
 
 @media (max-width: 40rem) {
   .inner {
     gap: var(--s-4);
-    padding: var(--s-3) var(--s-4);
+    padding: 0 var(--s-4);
   }
 
-  .nav {
-    gap: var(--s-3);
+  .link {
+    padding: 0 var(--s-3);
+  }
+
+  .source {
+    display: none;
   }
 }

@@ -16,7 +16,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "measure": "tsx scripts/measure.ts"
+    "measure": "tsx scripts/measure.ts",
+    "measure:related": "tsx scripts/measure-related.ts",
+    "measure:revisions": "tsx scripts/measure-revisions.ts"
   },
   "dependencies": {
     "@koine/corpus": "workspace:*",

@@ -13,6 +13,7 @@ import type { ConceptInfo, ConceptOccurrence } from '@koine/ford-core';
 import { planElicitation } from '@koine/ford-core';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { loadConceptIndex } from '../lib/concept-index.js';
 import { findLanguageByIso } from '../lib/languages.js';
 
 const IsoParams = z.object({ iso: z.string().min(2).max(16) });
@@ -21,7 +22,7 @@ const IsoParams = z.object({ iso: z.string().min(2).max(16) });
  * Where the occurrence data came from.
  *
  *   'corpus-index'             a real verse-by-verse concept index, built by
- *                              the corpus loader. Every number below then
+ *                              `pnpm db:concept-index`. Every number then
  *                              means what its name says.
  *   'frequency-approximation'  no such index exists, so occurrences were
  *                              synthesized from Concept.corpusFrequency. Some
@@ -60,7 +61,15 @@ export const elicitationRoutes: FastifyPluginAsync = async (app) => {
     ]);
 
     const known = knownRows.map((row: { concept: { key: string } }) => row.concept.key);
-    const corpus = buildFrequencyCorpus(concepts);
+    const index = await loadConceptIndex();
+    const infos = concepts.map(toConceptInfo);
+    const corpus = index
+      ? {
+          concepts: infos,
+          occurrences: index.occurrences,
+          verseTokenCounts: index.verseTokenCounts,
+        }
+      : buildFrequencyCorpus(concepts);
 
     const plan = planElicitation({
       concepts: corpus.concepts,
@@ -68,21 +77,55 @@ export const elicitationRoutes: FastifyPluginAsync = async (app) => {
       verseTokenCounts: corpus.verseTokenCounts,
       budget,
       known,
+      readabilityThreshold: READABILITY_THRESHOLD,
     });
 
-    return {
+    const common = {
       languageIso: language.iso,
       languageName: language.name,
-      basis: FREQUENCY_BASIS,
-      approximation: FREQUENCY_APPROXIMATION,
       budget,
       conceptsAvailable: concepts.length,
       conceptsAlreadyKnown: known.length,
       tokenCoverage: plan.tokenCoverage,
-      items: plan.items,
+    };
+
+    if (!index) {
+      return {
+        ...common,
+        basis: FREQUENCY_BASIS,
+        approximation: FREQUENCY_APPROXIMATION,
+        items: plan.items,
+      };
+    }
+
+    return {
+      ...common,
+      basis: INDEX_BASIS,
+      source: { translationId: index.translationId, builtAt: index.builtAt.toISOString() },
+      readabilityThreshold: READABILITY_THRESHOLD,
+      readableVerses: plan.readableVerses,
+      totalVerses: plan.totalVerses,
+      items: plan.items.map((item) => ({
+        ...item,
+        verseCount: index.verseCountByConcept.get(item.conceptKey) ?? 0,
+      })),
     };
   });
 };
+
+const INDEX_BASIS: ElicitationBasis = 'corpus-index';
+
+/** planElicitation's default: a verse counts as readable once 80% of its content tokens are known. */
+const READABILITY_THRESHOLD = 0.8;
+
+function toConceptInfo(concept: ConceptRow): ConceptInfo {
+  return {
+    key: concept.key,
+    gloss: concept.gloss,
+    domain: concept.domain,
+    keyTerm: concept.keyTerm,
+  };
+}
 
 const FREQUENCY_BASIS: ElicitationBasis = 'frequency-approximation';
 
@@ -165,12 +208,7 @@ function buildFrequencyCorpus(concepts: ConceptRow[]): FrequencyCorpus {
     // Prefixed so a bucket can never be mistaken for a USFM verse reference.
     const bucket = `approx:${concept.key}`;
 
-    infos.push({
-      key: concept.key,
-      gloss: concept.gloss,
-      domain: concept.domain,
-      keyTerm: concept.keyTerm,
-    });
+    infos.push(toConceptInfo(concept));
     occurrences.push({
       conceptKey: concept.key,
       verseRef: bucket,

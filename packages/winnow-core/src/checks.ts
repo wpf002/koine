@@ -17,8 +17,9 @@ import {
   normalizeForCompare,
   tokenize,
 } from '@koine/usfm';
-import type { Check, CheckContext, CheckFinding, Severity } from '@koine/types';
+import type { Check, CheckContext, CheckFinding, Severity, VerseRecord } from '@koine/types';
 import { buildParallelIndex } from './parallel-passages.js';
+import { deriveRevisionSwaps, revisionTokens } from './revision-swaps.js';
 import {
   median,
   medianAbsoluteDeviation,
@@ -41,12 +42,34 @@ function severityFromScore(score: number): Severity {
 // ---------------------------------------------------------------------------
 
 /**
- * Flags verses where the source uses a key term but the draft uses none of the
- * renderings the team approved.
+ * Most verses one grouped finding lists. A term the draft never renders could
+ * miss in thousands of verses, and the reviewer needs the pattern, not every
+ * row; the full count is kept in `missCount`.
+ */
+const MAX_GROUPED_VERSES = 500;
+
+/**
+ * Term score = floor + span x consistency. A term never rendered elsewhere
+ * scores 0.35 (likely a term-list problem); one rendered everywhere else
+ * scores 0.9. These set the 81.0% precision at depth 200 in CLAUDE.md.
+ */
+const TERM_SCORE_FLOOR = 0.35;
+const TERM_SCORE_SPAN = 0.55;
+
+/**
+ * Flags key terms the draft fails to render with an approved rendering: one
+ * finding per term, listing every verse that misses, anchored on the first.
+ *
+ * One finding per term rather than per verse is the Phase 2 fix. Measured on
+ * Spanish with a 40-term derived list, per-verse findings put 531 term misses
+ * into the queue and cut precision at depth 200 from 81.0% to 45.5%. The cause
+ * was not bad terms: `israel` was rendered consistently in 98.1% of 2,297
+ * occurrences and still produced 44 findings, each scoring near 0.9. A checker
+ * resolves that with one decision about the rendering, so it is one entry.
  *
  * The score is driven by how consistently the term is rendered elsewhere in
  * the same project. A term rendered correctly in 95% of its occurrences and
- * missing in one is a strong signal. A term that is all over the place is a
+ * missing in a few is a strong signal. A term that is all over the place is a
  * weak signal, and probably means the term list is wrong rather than the
  * draft, so it should not dominate the queue.
  */
@@ -57,47 +80,47 @@ export const termConsistencyCheck: Check = {
 
   run(ctx: CheckContext): CheckFinding[] {
     const findings: CheckFinding[] = [];
-    const drafted = ctx.verses.filter((v) => v.draft && v.draft.trim().length > 0);
+    const drafted = ctx.verses
+      .filter((v) => v.draft && v.draft.trim().length > 0)
+      .sort((a, b) => a.ordinal - b.ordinal);
 
     for (const term of ctx.terms) {
       if (term.approved.length === 0) continue;
 
       const occurrences = drafted.filter((v) => containsWord(v.source, term.sourceLemma));
-      if (occurrences.length === 0) continue;
+      const misses = occurrences.filter(
+        (verse) => !term.approved.some((rendering) => containsWord(verse.draft!, rendering)),
+      );
+      const anchor = misses[0];
+      if (!anchor) continue;
 
-      const hits: typeof occurrences = [];
-      const misses: typeof occurrences = [];
-      for (const verse of occurrences) {
-        const draft = verse.draft!;
-        const matched = term.approved.some((rendering) => containsWord(draft, rendering));
-        if (matched) hits.push(verse);
-        else misses.push(verse);
-      }
-
-      // Consistency of the term across the project, in 0..1.
-      const consistency = occurrences.length === 0 ? 0 : hits.length / occurrences.length;
-
-      for (const verse of misses) {
-        // A term that is otherwise rendered consistently makes a miss suspicious.
-        // A term rendered inconsistently everywhere is more likely a bad term list.
-        const score = clamp01(0.35 + 0.55 * consistency);
-        findings.push({
-          verseId: verse.id,
-          ref: verse.ref,
-          checkType: 'TERM_INCONSISTENCY',
-          severity: severityFromScore(score),
-          score,
-          message: `Source uses "${term.sourceLemma}" but the draft contains none of the approved renderings.`,
-          evidence: {
-            sourceLemma: term.sourceLemma,
-            gloss: term.gloss,
-            approved: term.approved,
-            occurrencesInProject: occurrences.length,
-            renderedConsistently: hits.length,
-            consistency: Number(consistency.toFixed(3)),
-          },
-        });
-      }
+      const rendered = occurrences.length - misses.length;
+      const consistency = rendered / occurrences.length;
+      const score = clamp01(TERM_SCORE_FLOOR + TERM_SCORE_SPAN * consistency);
+      findings.push({
+        verseId: anchor.id,
+        ref: anchor.ref,
+        checkType: 'TERM_INCONSISTENCY',
+        severity: severityFromScore(score),
+        score,
+        message:
+          misses.length === 1
+            ? `The source has "${term.sourceLemma}" here, but the draft has none of its approved renderings.`
+            : `"${term.sourceLemma}" has none of its approved renderings in ${misses.length} of ${occurrences.length} verses.`,
+        evidence: {
+          sourceLemma: term.sourceLemma,
+          gloss: term.gloss,
+          approved: term.approved,
+          occurrencesInProject: occurrences.length,
+          renderedConsistently: rendered,
+          consistency: Number(consistency.toFixed(3)),
+          missCount: misses.length,
+          verses: misses.slice(0, MAX_GROUPED_VERSES).map((verse) => ({
+            verseId: verse.id,
+            ref: verse.ref,
+          })),
+        },
+      });
     }
 
     return findings;
@@ -124,7 +147,7 @@ export const rejectedTermCheck: Check = {
             checkType: 'TERM_REJECTED',
             severity: 'HIGH',
             score: 0.95,
-            message: `Draft uses "${bad}", a rendering this project rejected for "${term.sourceLemma}".`,
+            message: `Draft uses "${bad}", which the team rejected for "${term.sourceLemma}".`,
             evidence: {
               sourceLemma: term.sourceLemma,
               rejectedRendering: bad,
@@ -149,15 +172,164 @@ export const rejectedTermCheck: Check = {
  */
 const MIN_BOOK_SAMPLE = 30;
 
-/** Relative-outlier threshold, in robust standard deviations of log ratio. */
-const Z_THRESHOLD = 3;
+/** Fewer drafted verses than this and there is no baseline to compare against. */
+const MIN_STRUCTURAL_VERSES = 12;
 
 /**
- * A relative outlier must also be an absolute one. Without this, a verse whose
- * source is four tokens long trips the check on a single extra function word,
- * because one token moves its ratio by 0.25.
+ * Structural score = floor + span x squash(excess over threshold). A verse just
+ * over the threshold scores 0.3; one far over approaches 1.0. Part of the
+ * measured baseline: 0.90% to 1.39% false positives, 100% omission recall.
  */
-const MIN_TOKEN_DELTA = 5;
+const STRUCTURAL_SCORE_FLOOR = 0.3;
+const STRUCTURAL_SCORE_SPAN = 0.7;
+/** Excess z, in robust SDs, at which the squashed score is halfway to its ceiling. */
+const Z_SQUASH_SCALE = 2;
+/**
+ * With zero dispersion, a verse 40% off the single observed ratio is an
+ * outlier; 0.6 is the excess at which the squashed score is halfway up.
+ */
+const UNIFORM_RELATIVE_THRESHOLD = 0.4;
+const UNIFORM_SQUASH_SCALE = 0.6;
+
+export interface StructuralThresholds {
+  /** Relative-outlier threshold, in robust standard deviations of log ratio. */
+  zThreshold: number;
+  /**
+   * A relative outlier must also be an absolute one. Without this, a verse whose
+   * source is four tokens long trips the check on a single extra function word,
+   * because one token moves its ratio by 0.25.
+   */
+  minTokenDelta: number;
+}
+
+/**
+ * Measured against English: 0.90% to 1.39% false positives on four published
+ * translations, 100% of injected omissions found.
+ *
+ * A related-source mode with lower thresholds was tested (scripts/
+ * measure-related.ts) and dropped. On Malay against Indonesian, any z below 3
+ * pushed false positives past 2.5% while the source alone already gave the
+ * recall gain, so there was nothing for the mode to add.
+ */
+export const STRUCTURAL_THRESHOLDS: StructuralThresholds = { zThreshold: 3, minTokenDelta: 5 };
+
+interface MeasuredVerse {
+  verse: VerseRecord;
+  sourceTokens: number;
+  draftTokens: number;
+  logRatio: number;
+}
+
+interface Baseline {
+  center: number;
+  mad: number;
+  /** True when dispersion is zero and relative deviation is used instead. */
+  uniform: boolean;
+  /** What this verse was compared against, for the reviewer's benefit. */
+  scope: string;
+}
+
+function measureVerses(verses: readonly VerseRecord[]): MeasuredVerse[] {
+  const measured: MeasuredVerse[] = [];
+  for (const verse of verses) {
+    if (!verse.draft || verse.draft.trim().length === 0) continue;
+    const sourceTokens = tokenize(verse.source).length;
+    const draftTokens = tokenize(verse.draft).length;
+    if (sourceTokens === 0 || draftTokens === 0) continue;
+    measured.push({
+      verse,
+      sourceTokens,
+      draftTokens,
+      logRatio: Math.log(draftTokens / sourceTokens),
+    });
+  }
+  return measured;
+}
+
+function baselineFor(values: number[], scope: string): Baseline {
+  const center = median(values);
+  const mad = medianAbsoluteDeviation(values, center);
+  return { center, mad, uniform: mad === 0, scope };
+}
+
+function bookBaselines(
+  measured: readonly MeasuredVerse[],
+  projectBaseline: Baseline,
+): Map<string, Baseline> {
+  const byBook = new Map<string, number[]>();
+  for (const m of measured) {
+    const list = byBook.get(m.verse.book);
+    if (list) list.push(m.logRatio);
+    else byBook.set(m.verse.book, [m.logRatio]);
+  }
+
+  const baselines = new Map<string, Baseline>();
+  for (const [book, values] of byBook) {
+    if (values.length < MIN_BOOK_SAMPLE) continue;
+    const baseline = baselineFor(values, book);
+    // A book with no internal dispersion tells us less than the project does.
+    if (baseline.uniform && !projectBaseline.uniform) continue;
+    baselines.set(book, baseline);
+  }
+  return baselines;
+}
+
+/** How far a verse sits from its baseline and what that scores, or null when it is within range. */
+function structuralDeviation(
+  m: MeasuredVerse,
+  baseline: Baseline,
+  zThreshold: number,
+): { deviation: number; score: number } | null {
+  if (baseline.uniform) {
+    // Zero dispersion. Any departure from the one observed ratio is the
+    // clearest possible outlier, so fall back to relative deviation rather
+    // than dividing by zero and reporting nothing.
+    const relative = Math.abs(Math.expm1(m.logRatio - baseline.center));
+    if (relative < UNIFORM_RELATIVE_THRESHOLD) return null;
+    const excess = squash(relative - UNIFORM_RELATIVE_THRESHOLD, UNIFORM_SQUASH_SCALE);
+    return {
+      deviation: relative,
+      score: clamp01(STRUCTURAL_SCORE_FLOOR + STRUCTURAL_SCORE_SPAN * excess),
+    };
+  }
+  const z = robustZScore(m.logRatio, baseline.center, baseline.mad);
+  if (Math.abs(z) < zThreshold) return null;
+  const excess = squash(Math.abs(z) - zThreshold, Z_SQUASH_SCALE);
+  return { deviation: z, score: clamp01(STRUCTURAL_SCORE_FLOOR + STRUCTURAL_SCORE_SPAN * excess) };
+}
+
+function structuralFinding(
+  m: MeasuredVerse,
+  baseline: Baseline,
+  outlier: { deviation: number; score: number },
+  expectedTokens: number,
+  tokenDelta: number,
+): CheckFinding {
+  const isOmission = m.draftTokens < expectedTokens;
+  return {
+    verseId: m.verse.id,
+    ref: m.verse.ref,
+    checkType: isOmission ? 'STRUCTURAL_OMISSION' : 'STRUCTURAL_ADDITION',
+    severity: severityFromScore(outlier.score),
+    score: outlier.score,
+    message: isOmission
+      ? `Draft is much shorter than the rest of ${baseline.scope}. Possible omission.`
+      : `Draft is much longer than the rest of ${baseline.scope}. Possible addition or explanation.`,
+    evidence: {
+      sourceTokens: m.sourceTokens,
+      draftTokens: m.draftTokens,
+      expectedTokens: Math.round(expectedTokens),
+      tokenDelta: Math.round(tokenDelta),
+      ratio: Number(Math.exp(m.logRatio).toFixed(3)),
+      baselineRatio: Number(Math.exp(baseline.center).toFixed(3)),
+      baselineScope: baseline.scope,
+      // Which basis was used matters when reading the number: a robust
+      // z-score and a relative deviation are not the same scale.
+      basis: baseline.uniform ? 'relative-deviation' : 'robust-z-log',
+      deviation: Number(outlier.deviation.toFixed(3)),
+    },
+  };
+}
 
 /**
  * Compares each verse's draft-to-source token ratio against the baseline for
@@ -187,130 +359,42 @@ const MIN_TOKEN_DELTA = 5;
  * genealogies and repeated formulae are genuine outliers that would otherwise
  * widen the threshold enough to hide real omissions.
  */
-export const structuralCheck: Check = {
-  type: 'STRUCTURAL_OMISSION',
-  label: 'Omitted or added content',
-  requiresMl: false,
+export function createStructuralCheck(fixed?: StructuralThresholds): Check {
+  return {
+    type: 'STRUCTURAL_OMISSION',
+    label: 'Omitted or added content',
+    requiresMl: false,
 
-  run(ctx: CheckContext): CheckFinding[] {
-    const drafted = ctx.verses.filter((v) => v.draft && v.draft.trim().length > 0);
-    if (drafted.length < 12) return []; // Too few verses to establish a baseline.
+    run(ctx: CheckContext): CheckFinding[] {
+      const { zThreshold, minTokenDelta } = fixed ?? STRUCTURAL_THRESHOLDS;
+      const drafted = ctx.verses.filter((v) => v.draft && v.draft.trim().length > 0);
+      if (drafted.length < MIN_STRUCTURAL_VERSES) return [];
+      const measured = measureVerses(drafted);
+      if (measured.length < MIN_STRUCTURAL_VERSES) return [];
 
-    interface Measured {
-      verse: (typeof drafted)[number];
-      sourceTokens: number;
-      draftTokens: number;
-      logRatio: number;
-    }
+      const projectBaseline = baselineFor(
+        measured.map((m) => m.logRatio),
+        'this project',
+      );
+      const byBook = bookBaselines(measured, projectBaseline);
 
-    const measured: Measured[] = [];
-    for (const verse of drafted) {
-      const sourceTokens = tokenize(verse.source).length;
-      const draftTokens = tokenize(verse.draft!).length;
-      if (sourceTokens === 0 || draftTokens === 0) continue;
-      measured.push({
-        verse,
-        sourceTokens,
-        draftTokens,
-        logRatio: Math.log(draftTokens / sourceTokens),
-      });
-    }
-    if (measured.length < 12) return [];
-
-    interface Baseline {
-      center: number;
-      mad: number;
-      /** True when dispersion is zero and relative deviation is used instead. */
-      uniform: boolean;
-      /** What this verse was compared against, for the reviewer's benefit. */
-      scope: string;
-    }
-
-    const baselineFor = (values: number[], scope: string): Baseline => {
-      const center = median(values);
-      const mad = medianAbsoluteDeviation(values, center);
-      return { center, mad, uniform: mad === 0, scope };
-    };
-
-    const projectBaseline = baselineFor(
-      measured.map((m) => m.logRatio),
-      'this project',
-    );
-
-    const byBook = new Map<string, number[]>();
-    for (const m of measured) {
-      const list = byBook.get(m.verse.book);
-      if (list) list.push(m.logRatio);
-      else byBook.set(m.verse.book, [m.logRatio]);
-    }
-
-    const bookBaselines = new Map<string, Baseline>();
-    for (const [book, values] of byBook) {
-      if (values.length < MIN_BOOK_SAMPLE) continue;
-      const baseline = baselineFor(values, book);
-      // A book with no internal dispersion tells us less than the project does.
-      if (baseline.uniform && !projectBaseline.uniform) continue;
-      bookBaselines.set(book, baseline);
-    }
-
-    const findings: CheckFinding[] = [];
-
-    for (const m of measured) {
-      const baseline = bookBaselines.get(m.verse.book) ?? projectBaseline;
-      const expectedTokens = m.sourceTokens * Math.exp(baseline.center);
-      const tokenDelta = Math.abs(m.draftTokens - expectedTokens);
-
-      let deviation: number;
-      let score: number;
-
-      if (baseline.uniform) {
-        // Zero dispersion. Any departure from the one observed ratio is the
-        // clearest possible outlier, so fall back to relative deviation rather
-        // than dividing by zero and reporting nothing.
-        const relative = Math.abs(Math.expm1(m.logRatio - baseline.center));
-        if (relative < 0.4) continue;
-        deviation = relative;
-        score = clamp01(0.3 + 0.7 * squash(relative - 0.4, 0.6));
-      } else {
-        const z = robustZScore(m.logRatio, baseline.center, baseline.mad);
-        if (Math.abs(z) < Z_THRESHOLD) continue;
-        deviation = z;
-        score = clamp01(0.3 + 0.7 * squash(Math.abs(z) - Z_THRESHOLD, 2));
+      const findings: CheckFinding[] = [];
+      for (const m of measured) {
+        const baseline = byBook.get(m.verse.book) ?? projectBaseline;
+        const expectedTokens = m.sourceTokens * Math.exp(baseline.center);
+        const tokenDelta = Math.abs(m.draftTokens - expectedTokens);
+        const outlier = structuralDeviation(m, baseline, zThreshold);
+        if (!outlier) continue;
+        // A relative outlier, but is it a real gap? One function word is not.
+        if (tokenDelta < minTokenDelta) continue;
+        findings.push(structuralFinding(m, baseline, outlier, expectedTokens, tokenDelta));
       }
+      return findings;
+    },
+  };
+}
 
-      // A relative outlier, but is it a real gap? One function word is not.
-      if (tokenDelta < MIN_TOKEN_DELTA) continue;
-
-      const isOmission = m.draftTokens < expectedTokens;
-
-      findings.push({
-        verseId: m.verse.id,
-        ref: m.verse.ref,
-        checkType: isOmission ? 'STRUCTURAL_OMISSION' : 'STRUCTURAL_ADDITION',
-        severity: severityFromScore(score),
-        score,
-        message: isOmission
-          ? `Draft is much shorter than the rest of ${baseline.scope}. Possible omission.`
-          : `Draft is much longer than the rest of ${baseline.scope}. Possible addition or explanation.`,
-        evidence: {
-          sourceTokens: m.sourceTokens,
-          draftTokens: m.draftTokens,
-          expectedTokens: Math.round(expectedTokens),
-          tokenDelta: Math.round(tokenDelta),
-          ratio: Number(Math.exp(m.logRatio).toFixed(3)),
-          baselineRatio: Number(Math.exp(baseline.center).toFixed(3)),
-          baselineScope: baseline.scope,
-          // Which basis was used matters when reading the number: a robust
-          // z-score and a relative deviation are not the same scale.
-          basis: baseline.uniform ? 'relative-deviation' : 'robust-z-log',
-          deviation: Number(deviation.toFixed(3)),
-        },
-      });
-    }
-
-    return findings;
-  },
-};
+export const structuralCheck: Check = createStructuralCheck();
 
 // ---------------------------------------------------------------------------
 // Untranslated text
@@ -387,7 +471,7 @@ export const untranslatedCheck: Check = {
         score,
         message: sameText
           ? 'Draft is identical to the source text.'
-          : 'Draft shares almost all tokens with the source text.',
+          : 'Draft shares almost every word with the source text.',
         evidence: {
           tokenOverlap: Number(overlap.toFixed(3)),
           identical: sameText,
@@ -432,7 +516,7 @@ export const encodingCheck: Check = {
         checkType: 'ENCODING',
         severity: severityFromScore(score),
         score,
-        message: `Character-level problem in the draft: ${issues.map((i) => i.kind).join(', ')}.`,
+        message: 'Broken or unexpected characters in the draft.',
         evidence: { issues },
       });
     }
@@ -496,7 +580,7 @@ export const parallelPassageCheck: Check = {
           checkType: 'PARALLEL_PASSAGE_MISMATCH',
           severity: severityFromScore(score),
           score,
-          message: `Source repeats itself at ${otherRef} (${pair.label}) but the drafts diverge.`,
+          message: `The source repeats this at ${otherRef} (${pair.label}), but the two drafts don't match.`,
           evidence: {
             pairedRef: otherRef,
             pairKind: pair.kind,
@@ -549,7 +633,7 @@ export const semanticDriftCheck: Check = {
         checkType: 'SEMANTIC_DRIFT',
         severity: severityFromScore(score),
         score,
-        message: 'Back-translation diverges in meaning from the source.',
+        message: 'The back-translation says something different from the source.',
         evidence: {
           similarity: Number(similarity.toFixed(3)),
           backTranslation: verse.backTrans,
@@ -557,6 +641,82 @@ export const semanticDriftCheck: Check = {
       });
     }
 
+    return findings;
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Revision swaps
+// ---------------------------------------------------------------------------
+
+/**
+ * Score = floor + span x rate: the share of revised verses that took the swap
+ * is the claim about the verses that have not been revised. A swap applied
+ * everywhere scores 0.9; one applied in a fifth of verses scores 0.42.
+ */
+const SWAP_SCORE_FLOOR = 0.3;
+const SWAP_SCORE_SPAN = 0.6;
+
+/**
+ * Learns swaps from the verses that have a revision (draft against revision)
+ * and flags the unrevised verses whose draft still has the old word. One
+ * finding per swap, listing those verses and anchored on the first, for the
+ * same reason term findings are grouped: the reviewer applies one decision,
+ * so it is one queue entry, not hundreds.
+ *
+ * Measured on Aruamu with the Gospels and Acts revised: across the 44 swaps
+ * that fire on Romans to Revelation, 34.7% of flagged verses had the old word
+ * dropped by the revisers, and the flagged verses were revised 1.17x as often
+ * as length-matched ones (the existing checks reach 1.05x). The learned rate
+ * overstates the held-out rate for the strongest swaps (93% learned, 57% held
+ * out, on 28 verses), so a HIGH swap finding is less certain than it reads.
+ */
+export const revisionSwapCheck: Check = {
+  type: 'REVISION_SWAP',
+  label: 'Revision swaps',
+  requiresMl: false,
+
+  run(ctx: CheckContext): CheckFinding[] {
+    const drafted = ctx.verses.filter((verse) => verse.draft && verse.draft.trim().length > 0);
+    const swaps = deriveRevisionSwaps(
+      drafted
+        .filter((verse) => verse.revision && verse.revision.trim().length > 0)
+        .map((verse) => ({ earlier: verse.draft!, later: verse.revision! })),
+    );
+    if (swaps.length === 0) return [];
+
+    const unrevised = drafted
+      .filter((verse) => !verse.revision || verse.revision.trim().length === 0)
+      .sort((a, b) => a.ordinal - b.ordinal)
+      .map((verse) => ({ verse, tokens: new Set(revisionTokens(verse.draft!)) }));
+
+    const findings: CheckFinding[] = [];
+    for (const swap of swaps) {
+      const pending = unrevised.filter(({ tokens }) => tokens.has(swap.from)).map(({ verse }) => verse);
+      const anchor = pending[0];
+      if (!anchor) continue;
+      const score = Math.min(1, SWAP_SCORE_FLOOR + SWAP_SCORE_SPAN * swap.rate);
+      findings.push({
+        verseId: anchor.id,
+        ref: anchor.ref,
+        checkType: 'REVISION_SWAP',
+        severity: severityFromScore(score),
+        score,
+        message: `The team changed "${swap.from}" to "${swap.to}" in ${Math.round(swap.rate * 100)}% of revised verses. ${pending.length} unrevised ${pending.length === 1 ? 'verse still uses' : 'verses still use'} it.`,
+        evidence: {
+          from: swap.from,
+          to: swap.to,
+          rate: swap.rate,
+          revisedVerses: swap.revisedVerses,
+          occurrences: swap.occurrences,
+          pendingCount: pending.length,
+          verses: pending.slice(0, MAX_GROUPED_VERSES).map((verse) => ({
+            verseId: verse.id,
+            ref: verse.ref,
+          })),
+        },
+      });
+    }
     return findings;
   },
 };
@@ -569,4 +729,5 @@ export const ALL_CHECKS: readonly Check[] = [
   encodingCheck,
   parallelPassageCheck,
   semanticDriftCheck,
+  revisionSwapCheck,
 ];

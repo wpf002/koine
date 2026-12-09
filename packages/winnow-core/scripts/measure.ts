@@ -21,18 +21,14 @@
  * run the full set. A fix that only helps the pair you tuned on is not a fix.
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { parseRef, tokenize } from '@koine/usfm';
+import { tokenize } from '@koine/usfm';
 import { alignTranslations, parseVref } from '@koine/corpus';
 import type { CheckContext, TermRecord, VerseRecord } from '@koine/types';
 import { PARALLEL_PASSAGES, runChecks } from '../src/index.js';
-
-const EBIBLE = 'https://raw.githubusercontent.com/BibleNLP/ebible-corpus/main';
-const DATA_DIR = process.env['KOINE_DATA_DIR'] ?? './data';
-const CACHE = path.join(DATA_DIR, 'ebible');
+import { DATA_DIR, fetchCached, makeRandom, toVerses } from './harness.js';
 
 const SOURCE = 'eng-engwebp';
 const TARGETS = [
@@ -43,39 +39,6 @@ const TARGETS = [
 ];
 /** The injection study runs on one held-out pair. */
 const INJECTION_TARGET = 'spa-spabes';
-
-async function fetchCached(remote: string, name: string): Promise<string> {
-  await mkdir(CACHE, { recursive: true });
-  const file = path.join(CACHE, name);
-  if (existsSync(file)) return readFile(file, 'utf8');
-  process.stdout.write(`  fetching ${name} ... `);
-  const response = await fetch(`${EBIBLE}/${remote}`);
-  if (!response.ok) throw new Error(`${response.status} for ${remote}`);
-  const text = await response.text();
-  await writeFile(file, text, 'utf8');
-  console.log('ok');
-  return text;
-}
-
-function toVerses(pairs: ReturnType<typeof alignTranslations>): VerseRecord[] {
-  const out: VerseRecord[] = [];
-  for (const p of pairs) {
-    const r = parseRef(p.ref);
-    if (!r) continue;
-    out.push({
-      id: p.ref,
-      ref: p.ref,
-      book: r.book,
-      chapter: r.chapter,
-      verse: r.verse,
-      ordinal: r.ordinal,
-      source: p.a,
-      draft: p.b,
-      backTrans: null,
-    });
-  }
-  return out;
-}
 
 /**
  * Derive a term list by co-occurrence, standing in for a team's approved
@@ -126,15 +89,6 @@ function deriveTerms(verses: VerseRecord[], limit = 40): TermRecord[] {
   }
   scored.sort((x, y) => y.dice - x.dice);
   return scored.slice(0, limit).map(({ dice: _dice, ...t }) => t);
-}
-
-/** Deterministic PRNG so a run is reproducible and a regression is real. */
-function makeRandom(seed: number): () => number {
-  let s = seed;
-  return () => {
-    s = (s * 1103515245 + 12345) & 0x7fffffff;
-    return s / 0x7fffffff;
-  };
 }
 
 const PER_TYPE = 50;

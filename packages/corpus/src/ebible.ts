@@ -284,12 +284,7 @@ export const EBIBLE_CORPUS_PATH = 'corpus';
 
 /** Every failure mode of a corpus fetch, so callers can branch on one type. */
 export type EBibleErrorKind =
-  | 'invalid-id'
-  | 'network'
-  | 'http-status'
-  | 'empty-body'
-  | 'cache-write'
-  | 'cache-read';
+  'invalid-id' | 'network' | 'http-status' | 'empty-body' | 'cache-write' | 'cache-read';
 
 /**
  * A corpus fetch failed. Always thrown, never returned, and never accompanied
@@ -399,7 +394,14 @@ async function fetchCorpusFile(
   if (cachePath && mode === 'use') {
     const cached = await readCache(cachePath);
     if (cached !== null) {
-      return { id, url, text: cached, lines: splitLines(cached).length, fromCache: true, cachePath };
+      return {
+        id,
+        url,
+        text: cached,
+        lines: splitLines(cached).length,
+        fromCache: true,
+        cachePath,
+      };
     }
   }
 
@@ -415,9 +417,13 @@ async function readCache(path: string): Promise<string | null> {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return null;
-    throw new EBibleFetchError('cache-read', `Could not read the corpus cache at ${path}: ${code}`, {
-      cause: error,
-    });
+    throw new EBibleFetchError(
+      'cache-read',
+      `Could not read the corpus cache at ${path}: ${code}`,
+      {
+        cause: error,
+      },
+    );
   }
 }
 
@@ -483,9 +489,13 @@ async function download(url: string, options: FetchOptions): Promise<string> {
     // A zero-length body is never a valid corpus file, and caching one would
     // poison every later run. Treat it as a failed download.
     if (text.trim().length === 0) {
-      throw new EBibleFetchError('empty-body', `The eBible corpus returned an empty file for ${url}.`, {
-        url,
-      });
+      throw new EBibleFetchError(
+        'empty-body',
+        `The eBible corpus returned an empty file for ${url}.`,
+        {
+          url,
+        },
+      );
     }
 
     return text;
@@ -500,7 +510,10 @@ async function download(url: string, options: FetchOptions): Promise<string> {
  *
  * Throws {@link EBibleFetchError} on any failure. Never returns a partial file.
  */
-export async function fetchTranslation(id: string, options: FetchOptions = {}): Promise<EBibleFile> {
+export async function fetchTranslation(
+  id: string,
+  options: FetchOptions = {},
+): Promise<EBibleFile> {
   if (!isValidTranslationId(id)) {
     throw new EBibleFetchError(
       'invalid-id',
@@ -518,4 +531,9 @@ export async function fetchVref(options: FetchOptions = {}): Promise<EBibleFile>
 /** URL a given translation id would be fetched from. Useful in error messages. */
 export function translationUrl(id: string, baseUrl: string = EBIBLE_BASE_URL): string {
   return `${baseUrl.replace(/\/+$/, '')}/${EBIBLE_CORPUS_PATH}/${id}.txt`;
+}
+
+/** Download the corpus's list of translations (`metadata/translations.csv`). */
+export async function fetchTranslationList(options: FetchOptions = {}): Promise<EBibleFile> {
+  return fetchCorpusFile('translations', 'metadata/translations.csv', options);
 }

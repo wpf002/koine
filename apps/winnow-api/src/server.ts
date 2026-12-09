@@ -7,12 +7,17 @@
  */
 
 import cors from '@fastify/cors';
+import type { FetchOptions } from '@koine/corpus';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyServerOptions } from 'fastify';
+import { CorpusClient } from './lib/corpus.js';
 import { registerErrorHandling } from './lib/errors.js';
 import { MlClient } from './lib/ml.js';
+import { ebibleRoutes } from './routes/ebible.js';
+import { exportRoutes } from './routes/export.js';
 import { findingRoutes } from './routes/findings.js';
 import { healthRoutes } from './routes/health.js';
+import { mapRoutes } from './routes/map.js';
 import { projectRoutes } from './routes/projects.js';
 import { queueRoutes } from './routes/queue.js';
 import { runRoutes } from './routes/runs.js';
@@ -21,6 +26,7 @@ import { statsRoutes } from './routes/stats.js';
 declare module 'fastify' {
   interface FastifyInstance {
     ml: MlClient;
+    corpus: CorpusClient;
   }
 }
 
@@ -30,6 +36,8 @@ export interface BuildServerOptions {
   corsOrigins?: string[];
   /** Base URL of the Python ML service, or null to run deterministic-only. */
   mlServiceUrl?: string | null;
+  /** eBible fetch settings. Tests pass a stub `fetchImpl` and `cache: 'bypass'`. */
+  corpus?: FetchOptions;
 }
 
 export async function buildServer(options: BuildServerOptions = {}): Promise<FastifyInstance> {
@@ -46,7 +54,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   await app.register(cors, {
     origin: options.corsOrigins ?? defaultCorsOrigins(),
-    methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'OPTIONS'],
   });
 
   registerErrorHandling(app);
@@ -54,6 +62,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   // Decorated rather than imported by the routes so a test can substitute a
   // client pointed at a stub, or none at all.
   app.decorate('ml', new MlClient(resolveMlUrl(options), app.log));
+  app.decorate('corpus', new CorpusClient(options.corpus ?? {}));
 
   await app.register(healthRoutes);
   await app.register(projectRoutes);
@@ -61,6 +70,9 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   await app.register(queueRoutes);
   await app.register(findingRoutes);
   await app.register(statsRoutes);
+  await app.register(mapRoutes);
+  await app.register(ebibleRoutes);
+  await app.register(exportRoutes);
 
   return app;
 }

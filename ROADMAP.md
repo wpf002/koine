@@ -12,7 +12,7 @@ Two halves of one flow. **Ford** runs before translation starts and picks which 
 
 ## Phase 0: make it run
 
-Nothing in this repo has ever talked to a live database. This is the only phase that blocks every other one.
+Steps 1 to 4 are done: the client generates, the initial migration is committed, the seed loads, every route returns the shape the dashboard reads, and the demo queue works end to end. Steps 5 and 6 remain.
 
 1. `pnpm db:generate` on a machine with network access. Prisma downloads an engine binary; the sandbox this was built in could not reach it.
 2. `pnpm db:migrate` then `pnpm db:seed`.
@@ -31,11 +31,13 @@ Nothing in this repo has ever talked to a live database. This is the only phase 
 
 Right now the only way to get a translation into Winnow is the seed script. That makes it a demo, not a tool.
 
-- An import endpoint that takes a USFM file, which is what every team exports from Paratext. `packages/usfm` already parses it.
-- An import path for eBible: give two translation ids and get a project. `packages/corpus` already does the fetching and alignment.
-- **Wire Ford to Winnow.** Add `donorLangId` and `sourceTranslationId` to `Project`, replacing the free-text `sourceLabel`. Then the flow is: pick a target language, see Ford's ranked donors, pick one, and the project is created with that Bible loaded as the source.
+- ~~An import endpoint that takes a USFM file.~~ Done: `POST /v1/projects` and `/winnow/new` take a source and a draft export, pair them by reference, and run the checks. Not yet tried on a real Paratext export.
+- ~~An import path for eBible.~~ Done: `POST /v1/projects/ebible` and the import form's eBible mode.
+- ~~Wire Ford to Winnow.~~ Done: `Project` has `donorLangId`, `sourceTranslationId` and `draftTranslationId`. `sourceLabel` stays, because a USFM import has no corpus id to stand in for it. Start Project on a Ford donor creates the project with the donor's fullest open eBible text as source, and Upload Draft adds the draft later.
 
-**Done when** you can paste two eBible ids in the browser and get a real ranked queue, and when picking a Ford donor creates the project automatically.
+**Done when** you can paste two eBible ids in the browser and get a real ranked queue, and when picking a Ford donor creates the project automatically. Both work.
+
+Finding while building it: most donors Ford ranks have no openly licensed text in the corpus (for Kerinci, 3 of the top 10 do). The seed fixtures' `scriptureSource` values name real Bibles, but they are not eBible corpus ids, so the link resolves donors through the corpus translation list instead.
 
 **Size** one to two weeks.
 
@@ -47,7 +49,7 @@ This is the known defect, and it is the single biggest thing standing between th
 
 A term list roughly halves queue quality. Precision at depth 200 falls from 81% to 45%. The cause is not bad terms. `israel` was rendered consistently in 98.1% of its 2,297 occurrences and still produced 44 findings, because 2% legitimate variation at that frequency is dozens of verses, and each one scores near 0.9.
 
-The fix is structural, not a threshold. A term with 44 unmatched verses should be **one** finding saying "review how you render *brothers*", pointing at a list, rather than 44 entries competing with real defects.
+The fix is structural, not a threshold. A term with 44 unmatched verses should be **one** finding saying "review how you render _brothers_", pointing at a list, rather than 44 entries competing with real defects.
 
 - Schema: a finding needs to reference many verses. Add a `FindingVerse` join table, or a nullable `verseId` plus a `verseRefs String[]`.
 - `termConsistencyCheck` emits one grouped finding per term instead of one per verse.
@@ -55,6 +57,8 @@ The fix is structural, not a threshold. A term with 44 unmatched verses should b
 - Re-run `pnpm --filter @koine/winnow-core measure`. Target: precision at depth 200 with a term list back near the 81% the deterministic checks achieve.
 
 **Done when** the measured precision with a term list matches the measurement without one.
+
+**Status:** built. Grouped findings live in the finding's evidence (`missCount`, `verses`) rather than a join table, because nothing queries findings by a non-anchor verse yet; add `FindingVerse` when something does. With the derived list, precision at depth 200 is 79.0% against 81.0% without one (was 45.5%), recall at 200 is 67.7% against 73.6%. Precision at depth 100 fell from 87.0% to 73.0%, because 27 term groups now sit in the first 100. The reviewer sees the term, its approved renderings, and the verses that miss them.
 
 **Size** one week.
 
@@ -72,6 +76,8 @@ Every measurement so far compares a draft against **English**. But a real projec
 
 **Done when** you have numbers showing related mode detects more at the same false positive rate. If it does not, say so and drop the mode.
 
+**Status:** measured, mode dropped. `scripts/measure-related.ts` checks the same draft against English and against a related Bible with identical injected defects. Malay against Indonesian is the diagnostic pair; there is no Standard Malay full Bible in the corpus, so the draft is `zlm-zlmKSZI` (NT). Lowering `zThreshold` or `minTokenDelta` on Malay never found more without pushing false positives past 2.5%, so there is no separate threshold set. The source itself is what helps, and only when it tracks the draft: Cebuano against Tagalog found 42% of lost clauses against 8% with English (both are Unlocked Literal Bibles from one English base, which flatters it), but Portuguese against a simplified Spanish found 18% against 32%. The follow-up is a project-level choice of source text, which Ford could inform by measuring how closely candidate texts align with a sample of the draft. The parallel-passage weight was not raised: nothing here measured ranking.
+
 **Size** one to two weeks.
 
 ---
@@ -87,6 +93,8 @@ Ford currently ships a real dataset (`data/donor-rankings.csv`, 5,386 languages 
 **Done when** uploading a wordlist visibly changes a ranking, and the elicitation plan reports real verse coverage instead of an approximation.
 
 **Size** one week, plus however long the write-up takes.
+
+**Status:** built. `pnpm db:concept-index` indexes the 44 demo concepts over `eng-engwebp` (30,959 verses, 367,913 content tokens, 43,655 occurrences) and the elicitation route reports `basis: 'corpus-index'` with real per-concept verse counts. The result: all 44 concepts cover 13.6% of content tokens and make 7 verses readable at the 80% threshold, so "readable verses" only becomes a useful number with a few hundred concepts. Concepts match by English form, not sense, so "way" and "great" over-count. `POST /v1/languages/:iso/wordlist` (Upload Wordlist on the Ford page) validates rows in `ford-core/src/wordlist.ts`, stores them and rebuilds that language's donor cache. The write-up is [docs/dataset.md](docs/dataset.md); it is not published anywhere outside this repo.
 
 ---
 
@@ -106,6 +114,12 @@ This needs a partner organization. SIL, unfoldingWord and ETEN all ship open sou
 
 **Size** unknown. Gated on relationships, not code.
 
+**Status:** tooling built, study not started. The queue's two decisions are now Worth Reading (`a`) and Not Worth It (`d`), and `winnow-core/src/verdicts.ts` turns them into human precision: overall, at depths 50, 100 and 200 in queue order, and per check type, with a goal of 200 judged findings. `/v1/projects/:id/stats` returns it and the queue toolbar shows it. The consultant and the real project are still missing.
+
+**Stand-in without a consultant:** `pnpm --filter @koine/winnow-core measure:revisions` runs Winnow on an earlier published edition and scores each finding by whether the later edition's team revised that verse. A scan of every minority language in the eBible corpus with two editions found one true revision pair, Aruamu (`msy-msy` 2004 NT against `msy-msy2020`). Result: no lift. 7 of 73 findings land on a verse-specific revision against 12.1% expected for verses of that length (0.79x); under any-revision, 45.2% against 43.0% (1.05x). Most of what the revisers changed was project-wide (a gender-inclusive word for people in ~550 verses, `ikara` to `ghaze` in 153 of 169), which no verse-level check predicts. An earlier version of this note said a loanword `plan` was dropped from 307 verses; it was not, the 2020 edition writes it joined to the number (`14plan`), and the diff now treats joins as spelling.
+
+**Revision swaps (built):** `REVISION_SWAP` learns word swaps from verses that have a revision (Upload Revision, `PUT /v1/projects/:id/revision`) and flags unrevised verses still using the old word, one finding per swap. Learned from Matthew to Acts and scored on Romans to Revelation: 44 swaps fire on 1,534 verse flags; the revisers dropped the flagged word in 34.7% of them against 6.4% for a random word, and flagged verses were revised 1.17x as often as length-matched ones (the top 5 swaps alone give 1.13x, on 26 verses). The strongest swaps are overconfident (93% learned, 57% held out). Thresholds were fixed before the first run; there is no second revision pair to hold out.
+
 ---
 
 ## Phase 6: distribution
@@ -115,6 +129,8 @@ A tool nobody's workflow includes is dead regardless of how good it is.
 - Paratext plugin, or Scripture Forge integration. Needs UBS registration and has real constraints around unpublished drafts.
 - Until then, the USFM import from Phase 1 is the whole on-ramp.
 
+**Status:** export built, plugin not started. Export CSV in the queue toolbar (`GET /v1/projects/:id/findings.csv`) writes the latest run in queue order with status, verdict, note and review time, so a team can work it in a spreadsheet. Import Verdicts (`POST /v1/projects/:id/verdicts`) reads the filled-in file back by its `finding_id` column and writes each verdict to its finding, so a consultant who judges offline still counts toward Phase 5's 200. Cells a spreadsheet would run as formulas are prefixed with an apostrophe. A Paratext plugin needs UBS registration and was not attempted. No Paratext notes format is written, because nothing here was tested against Paratext.
+
 ---
 
 ## Known weaknesses, carried forward
@@ -123,7 +139,6 @@ A tool nobody's workflow includes is dead regardless of how good it is.
 - **`STRUCTURAL_ADDITION` recall is 86%**, against 100% for omission. Doubling a draft is missed in 7 of 50 cases and it is not yet clear why.
 - **Semantic drift has never been measured.** It needs back-translations, and no corpus pair has them. It is also the only check that needs the ML service.
 - **Ford has never been checked against an expert.** Nothing establishes that its rankings match what a linguist would say.
-- **Prisma codegen has never run**, so the two APIs are typecheck-verified against a stand-in client, not executed.
 
 ---
 

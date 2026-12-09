@@ -14,6 +14,7 @@ import { donorRoutes } from './routes/donors.js';
 import { elicitationRoutes } from './routes/elicitation.js';
 import { healthRoutes } from './routes/health.js';
 import { languageRoutes } from './routes/languages.js';
+import { wordlistRoutes } from './routes/wordlist.js';
 
 export interface BuildServerOptions {
   logger?: FastifyServerOptions['logger'];
@@ -43,6 +44,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   await app.register(languageRoutes);
   await app.register(donorRoutes);
   await app.register(elicitationRoutes);
+  await app.register(wordlistRoutes);
 
   return app;
 }

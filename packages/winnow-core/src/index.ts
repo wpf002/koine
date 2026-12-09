@@ -14,6 +14,7 @@
 export * from './checks.js';
 export * from './similarity.js';
 export * from './parallel-passages.js';
+export * from './revision-swaps.js';
 
 import type { Check, CheckContext, CheckFinding, CheckType } from '@koine/types';
 import { ALL_CHECKS } from './checks.js';
@@ -171,3 +172,5 @@ export function rollupByVerse(findings: RankedFinding[]): VerseRollup[] {
 
   return rollups.sort((a, b) => b.confidence - a.confidence || a.ref.localeCompare(b.ref));
 }
+export * from './verdicts.js';
+export * from './export.js';

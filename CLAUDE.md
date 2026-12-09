@@ -4,16 +4,18 @@ Instructions for Claude Code working in this repo. Read `ROADMAP.md` for what to
 
 ## What this is
 
-Two products in one monorepo, for Bible translation into languages that have none.
+One product, Koine, for Bible translation into languages that have none. The UI never names its two halves; the code does, as `winnow-*` and `ford-*` packages.
 
-- **Winnow** reads a translation draft and ranks what a scarce human checker should read first. The product is the *ordering*, not the check list.
-- **Ford** runs before translation starts and ranks which existing Bible to adapt from, plus which words to collect from speakers first.
+- **Winnow** (`/projects` in the UI) reads a translation draft and ranks what a scarce human checker should read first. The product is the _ordering_, not the check list.
+- **Ford** (`/languages` in the UI) runs before translation starts and ranks which existing Bible to adapt from, plus which words to collect from speakers first.
 
 They share the `Language` table and nothing else. Keep it that way.
 
-## Start here if the repo has never run
+## Start here on a fresh clone
 
-`pnpm db:generate` has never been executed, so `@prisma/client` generates nothing and anything importing it will not typecheck. Run it first, then `pnpm db:migrate` and `pnpm db:seed`. Expect to fix wrong `select` shapes and enum values in `apps/winnow-api/src/routes/` and `apps/ford-api/src/routes/`; that code was written blind against a client that did not exist. It is the only unexercised code here.
+Run `pnpm db:generate`, then `pnpm db:migrate` and `pnpm db:seed`. Both APIs have been run against the generated client and a live Postgres.
+
+`tsc` caches in `tsconfig.tsbuildinfo`, which is gitignored. A stale one can hide type errors after a contract changes; delete it if typecheck passes when it should not.
 
 ## The rule that matters most
 
@@ -29,14 +31,14 @@ They share the `Language` table and nothing else. Keep it that way.
 
 Current measured baseline, so you can tell a regression from a fix:
 
-| | |
-|---|---|
+|                                         |                                      |
+| --------------------------------------- | ------------------------------------ |
 | False positives, published translations | 0.90% to 1.39% across four languages |
-| Recall, 220 injected defects | 91.4% |
-| Precision at queue depth 100 | 100% |
-| Precision at queue depth 200 | 81.0%, with 73.6% recall |
+| Recall, 220 injected defects            | 91.4%                                |
+| Precision at queue depth 100            | 100%                                 |
+| Precision at queue depth 200            | 81.0%, with 73.6% recall             |
 
-With a machine-derived term list, precision at depth 200 falls to 45.5%. That is the known open defect, and Phase 2 of the roadmap is the fix.
+With a machine-derived term list, precision at depth 200 is 79.0% (was 45.5% before term findings were grouped per term). The first 100 entries now include 27 term groups, so precision at depth 100 with a term list is 73.0%.
 
 ## Architecture rules
 
@@ -64,8 +66,9 @@ This repo is public and the subject matter is one where a confidently wrong numb
 
 ## Code style
 
-- TypeScript strict. `pnpm typecheck` and `pnpm build` must pass.
-- Comments explain *why*. A comment restating the line below it is noise; a comment explaining why a threshold is 3.0 and what it was measured against is the most valuable thing in the file.
+- TypeScript strict. `pnpm typecheck`, `pnpm lint` and `pnpm build` must pass.
+- The root `typescript` devDependency is 6.0.3 on purpose: typescript-eslint needs the TypeScript JS API, which TypeScript 7 does not ship. Every package type-checks with its own TypeScript 7.
+- Comments explain _why_. A comment restating the line below it is noise; a comment explaining why a threshold is 3.0 and what it was measured against is the most valuable thing in the file.
 - No `localStorage` or `sessionStorage` in `apps/web`.
 - Stack is fixed: TypeScript, pnpm, Turborepo, Next.js, Fastify, Prisma, Postgres, Railway, with Python FastAPI for ML only. Deviate only when asked, and say why in one line first.
 
@@ -74,9 +77,12 @@ This repo is public and the subject matter is one where a confidently wrong numb
 ```
 pnpm dev                                        web :3000, winnow-api :3001, ford-api :3002
 pnpm typecheck                                  all packages
-pnpm test                                       134 TypeScript tests
+pnpm test                                       212 TypeScript tests (both APIs' need DATABASE_URL)
 pnpm db:generate | db:migrate | db:seed         Prisma
+pnpm db:concept-index                           Ford's concept index over eng-engwebp (network)
 pnpm --filter @koine/winnow-core measure        the measurement harness
+pnpm --filter @koine/winnow-core measure:related  English versus related source, same draft
+pnpm --filter @koine/winnow-core measure:revisions  queue and revision swaps against a real revision (Aruamu 2004 NT vs 2020 Bible)
 pnpm --filter @koine/ford-core build:gap-list   regenerate the language datasets
 cd apps/ml && python -m pytest tests            34 Python tests
 ```

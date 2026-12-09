@@ -75,42 +75,67 @@ export interface RawQueueFinding extends Partial<Omit<QueueFinding, 'verse'>> {
   ordinal?: number;
 }
 
+export type RunStatus = 'RUNNING' | 'COMPLETE' | 'FAILED';
+
+/** The latest run as GET /v1/projects embeds it. */
 export interface RunSummary {
   id: string;
-  status: 'RUNNING' | 'COMPLETE' | 'FAILED';
+  status: RunStatus;
   checksRun: string[];
   verseCount: number;
+  findingCount: number;
+  openCount: number;
   error: string | null;
   startedAt: string;
   finishedAt: string | null;
-  /** Some implementations count findings on the run row; treat as optional. */
-  findingCount?: number;
 }
 
+interface TargetLanguage {
+  iso: string;
+  name: string;
+  scriptureStatus: ScriptureStatus;
+}
+
+/** GET /v1/projects item. */
 export interface ProjectSummary {
   id: string;
   name: string;
   sourceLabel: string;
-  targetLang?: { iso: string; name: string } | null;
-  /** Denormalized counts the list route provides so the UI need not fan out. */
-  counts?: {
-    verses?: number;
-    drafted?: number;
-    findings?: number;
-    open?: number;
-    reviewed?: number;
-    dismissed?: number;
-    fixed?: number;
-  } | null;
-  lastRun?: RunSummary | null;
-  createdAt?: string;
-  updatedAt?: string;
+  /** eBible corpus ids, when the project came from the corpus. */
+  sourceTranslationId: string | null;
+  draftTranslationId: string | null;
+  /** The Ford donor the source Bible was picked from. */
+  donorLang: { iso: string; name: string } | null;
+  targetLang: TargetLanguage;
+  verseCount: number;
+  termCount: number;
+  latestRun: RunSummary | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-/** GET /v1/projects/:id — the summary plus whatever detail the route adds. */
-export interface ProjectDetail extends ProjectSummary {
-  terms?: Array<{
-    id?: string;
+/** GET /v1/projects/:id */
+export interface ProjectDetail {
+  id: string;
+  name: string;
+  sourceLabel: string;
+  /** eBible corpus ids, when the project came from the corpus. */
+  sourceTranslationId: string | null;
+  draftTranslationId: string | null;
+  /** The Ford donor the source Bible was picked from. */
+  donorLang: { iso: string; name: string } | null;
+  targetLang: TargetLanguage & {
+    autonym: string | null;
+    family: string | null;
+    script: string | null;
+    country: string | null;
+  };
+  verseCount: number;
+  draftedCount: number;
+  backTranslatedCount: number;
+  termCount: number;
+  terms: Array<{
+    id: string;
     sourceLemma: string;
     gloss: string | null;
     approved: string[];
@@ -120,24 +145,75 @@ export interface ProjectDetail extends ProjectSummary {
 
 /** GET /v1/projects/:id/stats */
 export interface ProjectStats {
-  totals?: {
-    verses?: number;
-    drafted?: number;
-    findings?: number;
-    open?: number;
-    reviewed?: number;
-    dismissed?: number;
-    fixed?: number;
-  } | null;
-  byCheckType?: Partial<Record<CheckType, number>> | null;
-  bySeverity?: Partial<Record<Severity, number>> | null;
+  runId: string | null;
+  runStartedAt?: string;
+  runFinishedAt?: string | null;
+  verseCount?: number;
+  totalFindings: number;
+  byCheckType: Array<{ checkType: CheckType; count: number }>;
+  bySeverity: Array<{ severity: Severity; count: number }>;
+  byStatus: Array<{ status: FindingStatus; count: number }>;
   /**
-   * How many findings, read from the top of the ranked queue, account for 80%
-   * of the total priority weight. This is the number that tells a consultant
-   * where the returns fall off — the reason the product is an ordering.
+   * How many verses, read from the top of the ranked queue, account for 80%
+   * of the total priority weight. The point where returns fall off.
    */
-  versesToReview80?: number | null;
-  lastRun?: RunSummary | null;
+  versesToReview80: number;
+  /** Reviewer verdicts against queue order; see winnow-core verdicts.ts. */
+  humanPrecision?: HumanPrecisionResult;
+}
+
+export interface PrecisionTally {
+  judged: number;
+  worth: number;
+  precision: number | null;
+}
+
+export interface HumanPrecisionResult extends PrecisionTally {
+  atDepth: Array<PrecisionTally & { depth: number; complete: boolean }>;
+  byCheckType: Array<PrecisionTally & { checkType: CheckType }>;
+  goal: number;
+}
+
+/** GET /v1/projects/:id/verses item: one verse, all its findings combined. */
+export interface VerseRollup {
+  verseId: string;
+  ref: string;
+  confidence: number;
+  checkTypes: CheckType[];
+  topMessage: string;
+}
+
+/** GET /v1/projects/:id/map */
+export interface ProjectMap {
+  runId: string | null;
+  books: Array<{ book: string; chapters: Array<{ chapter: number; verses: number }> }>;
+  flagged: Array<{
+    verseId: string;
+    ref: string;
+    book: string;
+    chapter: number;
+    verse: number;
+    confidence: number;
+    checkTypes: CheckType[];
+    open: boolean;
+  }>;
+}
+
+/** GET /v1/corpus/translations item: the fullest eBible text for a language. */
+export interface CorpusTranslation {
+  iso: string;
+  id: string;
+  title: string;
+  verseCount: number;
+}
+
+/** POST /v1/projects response. */
+export interface ImportResult {
+  id: string;
+  verseCount: number;
+  draftedCount: number;
+  draftOnly: number;
+  warnings: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -159,6 +235,29 @@ export interface LanguageSummary {
   speakers?: number | null;
   scriptureStatus: ScriptureStatus;
   scriptureSource: string | null;
+  /** Concepts with at least one wordlist form; detail route only. */
+  wordlistConceptCount?: number;
+}
+
+/** POST /v1/languages/:iso/wordlist */
+export interface WordlistImportResponse {
+  languageIso: string;
+  imported: number;
+  alreadyPresent: number;
+  duplicates: number;
+  rejectedCount: number;
+  rejected: Array<{ row: number; reason: string }>;
+  donorsCached: number;
+}
+
+/** POST /v1/projects/:id/verdicts */
+export interface VerdictImportResponse {
+  applied: number;
+  unchanged: number;
+  blank: number;
+  rejectedCount: number;
+  rejected: Array<{ row: number; reason: string }>;
+  updated: Array<Pick<QueueFinding, 'id' | 'status' | 'reviewNote' | 'reviewedAt'>>;
 }
 
 /** GET /v1/languages/:iso/donors */
@@ -173,20 +272,27 @@ export interface DonorsResponse {
 /**
  * GET /v1/languages/:iso/elicitation
  *
- * `basis` matters enough to surface prominently: 'corpus' means coverage was
- * measured against a real source corpus, 'frequency-approximation' means it
- * was estimated from stored concept frequencies. The second is still useful
- * for ordering but its coverage percentages are not measurements, and a field
- * team planning against them deserves to know which they are looking at.
+ * `basis` matters enough to surface prominently: 'corpus-index' means coverage
+ * and verse counts were measured against a verse-by-verse concept index over a
+ * real source Bible, 'frequency-approximation' means they were estimated from
+ * stored concept frequencies. The second is still useful for ordering but its
+ * verse counts are not measurements, and a field team planning against them
+ * deserves to know which they are looking at.
  */
-export type ElicitationBasis = 'corpus' | 'frequency-approximation';
+export type ElicitationBasis = 'corpus-index' | 'frequency-approximation';
+
+/** Measured plans add the number of source verses each concept appears in. */
+export interface MeasuredElicitationItem extends ElicitationItem {
+  verseCount?: number;
+}
 
 export interface ElicitationResponse {
-  items?: ElicitationItem[];
+  items?: MeasuredElicitationItem[];
   readableVerses?: number;
   totalVerses?: number;
   tokenCoverage?: number;
   basis?: ElicitationBasis | string;
+  source?: { translationId: string; builtAt: string };
   budget?: number;
 }
 

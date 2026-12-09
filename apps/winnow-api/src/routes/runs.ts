@@ -177,6 +177,7 @@ function loadVerses(projectId: string): Promise<VerseRecord[]> {
       source: true,
       draft: true,
       backTrans: true,
+      revision: true,
     },
   });
 }

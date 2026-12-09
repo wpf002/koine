@@ -33,3 +33,10 @@ packages/db/prisma/dev.db*
 # build-gap-list.ts and people should be able to read them without running it.
 data/ebible/
 data/cache/
+
+# TypeScript incremental cache
+*.tsbuildinfo
+
+# eBible files the import route caches under each app's working directory.
+apps/*/data/
+packages/*/data/

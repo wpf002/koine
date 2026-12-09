@@ -29,14 +29,14 @@ export interface ServiceDescriptor {
  */
 export const WINNOW: ServiceDescriptor = {
   id: 'winnow',
-  label: 'Winnow API',
+  label: 'Projects service',
   baseUrl: process.env.NEXT_PUBLIC_WINNOW_API_URL ?? 'http://localhost:3001',
   startCommand: 'pnpm --filter @koine/winnow-api dev',
 };
 
 export const FORD: ServiceDescriptor = {
   id: 'ford',
-  label: 'Ford API',
+  label: 'Languages service',
   baseUrl: process.env.NEXT_PUBLIC_FORD_API_URL ?? 'http://localhost:3002',
   startCommand: 'pnpm --filter @koine/ford-api dev',
 };
@@ -71,7 +71,7 @@ function isApiError(value: unknown): value is ApiError {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
   body?: unknown;
   /** Passed straight to fetch; server components use 'no-store'. */
   cache?: RequestCache;

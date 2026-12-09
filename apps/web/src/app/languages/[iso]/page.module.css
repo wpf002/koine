@@ -1,0 +1,420 @@
+/* --- Target summary ----------------------------------------------------- */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  margin: 0 0 var(--s-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.fact {
+  display: grid;
+  align-content: start;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  box-shadow:
+    1px 0 0 var(--line),
+    0 1px 0 var(--line);
+}
+
+.fact dt {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.fact dd {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--ink);
+}
+
+.factWide {
+  grid-column: 1 / -1;
+}
+
+.factMono {
+  font-family: var(--font-mono);
+}
+
+.factNumber {
+  font-variant-numeric: tabular-nums;
+}
+
+.factEmpty {
+  color: var(--ink-faint);
+}
+
+.factStack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.factSource {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.ancestry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.ancestry li + li::before {
+  content: '›';
+  margin-right: var(--s-2);
+  color: var(--ink-faint);
+}
+
+.ancestryLeaf {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* --- Section chrome ----------------------------------------------------- */
+
+.section {
+  margin-top: var(--s-8);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--s-4);
+}
+
+.headAction {
+  margin-left: auto;
+}
+
+.sectionTitle {
+  font-size: var(--text-xl);
+}
+
+.sectionMeta {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+  margin-left: auto;
+}
+
+/* --- Donor matrix -------------------------------------------------------
+ * One column per component so donors compare down a column. The score
+ * applies an evidence shrink, so the components are shown beside it rather
+ * than summed into it.
+ */
+
+.donorTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.donorTable thead th {
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+  padding: var(--s-3) var(--s-3);
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.donorTable tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.donorTable tbody tr:last-child {
+  border-bottom: none;
+}
+
+.donorTable td,
+.donorTable tbody th {
+  padding: var(--s-3);
+  vertical-align: middle;
+  text-align: left;
+  font-weight: 400;
+}
+
+.donorTop {
+  background: var(--accent-soft);
+}
+
+.donorTop .rankCell {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.donorCell {
+  min-width: 16rem;
+  max-width: 24rem;
+}
+
+.donorName {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.donorIso {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.rationale {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  line-height: var(--leading-snug);
+}
+
+.thin {
+  flex: none;
+  padding: 0.1em 0.5em;
+  border-radius: var(--radius-sm);
+  background: var(--sev-medium-soft);
+  color: var(--sev-medium);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/*
+ * The bar runs on the absolute 0 to 1 scale, not relative to the top donor,
+ * so a ranking where every donor is weak still looks weak.
+ */
+.matchHead {
+  text-align: right;
+}
+
+.matchCell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.match {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-3);
+}
+
+.matchTrack {
+  position: relative;
+  width: 6rem;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.matchFill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ink-faint);
+  transform-origin: left center;
+}
+
+.donorTop .matchFill {
+  background: var(--accent);
+}
+
+.matchValue {
+  min-width: 2.5rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink);
+}
+
+.scoreZero .matchValue {
+  color: var(--ink-faint);
+}
+
+.notice {
+  display: flex;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--sev-medium-soft);
+  border: 1px solid color-mix(in srgb, var(--sev-medium) 30%, transparent);
+  border-radius: var(--radius);
+  margin-bottom: var(--s-5);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  max-width: var(--measure);
+}
+
+.noticeLabel {
+  flex: none;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sev-medium);
+  padding-top: 0.15rem;
+}
+
+.noticeOk {
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 30%, transparent);
+}
+
+.noticeOk .noticeLabel {
+  color: var(--positive);
+}
+
+/* --- Plan table --------------------------------------------------------- */
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table thead th {
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--line);
+  padding: var(--s-3) var(--s-4);
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.table td {
+  padding: var(--s-2) var(--s-4);
+  vertical-align: middle;
+}
+
+.numeric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rankCell {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+  width: 3rem;
+}
+
+.gloss {
+  font-weight: 500;
+}
+
+.keyTerm {
+  display: inline-block;
+  margin-left: var(--s-2);
+  padding: 0.05em 0.35em;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--radius-sm);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  vertical-align: 0.1em;
+}
+
+/* Cumulative coverage is the column the reader actually scans for the
+   stopping point, so it gets a bar behind the number. */
+.coverageCell {
+  min-width: 9rem;
+}
+
+.coverageBar {
+  position: relative;
+  height: 1.25rem;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.coverageFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.coverageText {
+  position: relative;
+  display: block;
+  padding: 0 var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 52rem) {
+  .components {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .donor {
+    grid-template-columns: 1.75rem 1fr;
+    gap: var(--s-3);
+    padding: var(--s-4);
+  }
+}
+
+.startCell {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  min-width: 11rem;
+}
+
+.textTitle {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.noText {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}

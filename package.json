@@ -19,6 +19,7 @@
     "db:migrate": "pnpm --filter @koine/db exec prisma migrate dev",
     "db:deploy": "pnpm --filter @koine/db exec prisma migrate deploy",
     "db:seed": "pnpm --filter @koine/db run seed",
+    "db:concept-index": "pnpm --filter @koine/db run concept-index",
     "db:studio": "pnpm --filter @koine/db exec prisma studio"
   },
   "devDependencies": {
@@ -28,7 +29,8 @@
     "prettier": "3.9.6",
     "tsx": "4.23.13",
     "turbo": "2.10.12",
-    "typescript": "7.0.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
     "vitest": "5.0.0"
   }
 }
