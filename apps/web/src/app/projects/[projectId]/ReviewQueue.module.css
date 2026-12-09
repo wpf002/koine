@@ -181,11 +181,17 @@
 .field select,
 .field input {
   padding: 0.2rem var(--s-2);
-  background: var(--surface);
+  background-color: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   color: var(--ink);
+}
+
+.field select {
+  --select-pad-x: var(--s-2);
+  --select-arrow: 4px;
+  padding-right: calc(var(--select-pad-x) * 2 + var(--select-arrow) * 2);
 }
 
 .field input[type='range'] {
@@ -527,7 +533,9 @@
 }
 
 .actionActive {
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--accent);
 }
 
 .dismiss.actionActive {

@@ -399,7 +399,7 @@ export function ReviewQueue(props: ReviewQueueProps) {
     <div className={styles.screen}>
       <div className={styles.toolbar}>
         <div className={styles.identity}>
-          <Link href="/winnow" className={styles.back}>
+          <Link href="/projects" className={styles.back}>
             ← Projects
           </Link>
           <h1 className={styles.projectName}>{props.projectName}</h1>

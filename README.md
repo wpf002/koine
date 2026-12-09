@@ -1,6 +1,6 @@
 # Koine
 
-Open tooling for Bible translation into languages that don't have one yet. Two products, one repo: **Winnow** decides which verses a scarce reviewer should read first, and **Ford** decides which existing translation to adapt from and which words to collect first.
+Open tooling for Bible translation into languages that don't have one yet. Koine does two jobs: it ranks which verses in a draft a consultant should read first, and before drafting it ranks which existing translation to adapt from and which words to collect first.
 
 ## Status
 
@@ -40,11 +40,11 @@ cp .env.example .env          # then point DATABASE_URL at your Postgres
 pnpm db:generate              # generate the Prisma client (needs network)
 pnpm db:migrate               # create the schema
 pnpm db:seed                  # load the demo dataset
-pnpm db:concept-index         # optional: index Ford concepts over the English Bible (needs network)
+pnpm db:concept-index         # optional: index elicitation concepts over the English Bible (needs network)
 pnpm dev                      # web :3000, winnow-api :3001, ford-api :3002
 ```
 
-The ML service is optional and runs separately. Winnow degrades to deterministic checks without it.
+The ML service is optional and runs separately. Without it the checks are deterministic only.
 
 ```bash
 cd apps/ml
@@ -64,14 +64,14 @@ curl "localhost:3001/v1/projects/<id>/queue?limit=10"
 curl localhost:3002/v1/languages/kvr/donors
 ```
 
-Or open http://localhost:3000/winnow, press Run Checks, and work the queue with `j`/`k`/`a`/`d`.
+Or open http://localhost:3000/projects, press Run Checks, and work the queue with `j`/`k`/`a`/`d`.
 
-To check your own draft, open http://localhost:3000/winnow/new and drop in two USFM exports from Paratext: the source the team translated from, and the draft. The import pairs them by reference, keeps every source verse, and runs the checks. Over HTTP it is `POST /v1/projects` with `name`, `targetIso`, `sourceLabel`, `sourceUsfm` and `draftUsfm`.
+To check your own draft, open http://localhost:3000/projects/new and drop in two USFM exports from Paratext: the source the team translated from, and the draft. The import pairs them by reference, keeps every source verse, and runs the checks. Over HTTP it is `POST /v1/projects` with `name`, `targetIso`, `sourceLabel`, `sourceUsfm` and `draftUsfm`.
 
 Two more ways in:
 
 - **eBible ids.** Switch the import form to eBible Corpus and give a source id and a draft id, e.g. `eng-engwebp` and `ind-ind` (`POST /v1/projects/ebible`). Only verses both texts carry are kept, and bridged verses are merged on both sides.
-- **From a Ford donor.** On a Ford language page, Start Project creates a project whose source is the donor's fullest openly licensed eBible text. It starts with no draft; Upload Draft (`PUT /v1/projects/:id/draft`) adds one and runs the checks. Donors with no open text in the corpus show No Open Text.
+- **From a donor.** On a language page, Start Project creates a project whose source is the donor's fullest openly licensed eBible text. It starts with no draft; Upload Draft (`PUT /v1/projects/:id/draft`) adds one and runs the checks. Donors with no open text in the corpus show No Open Text.
 
 ## Environment variables
 
@@ -109,7 +109,7 @@ packages/config       Shared tsconfig
 
 Both product engines are pure functions over plain types. They import no database and no HTTP, which is why they can be tested against fixtures and why either product could be extracted from this repo without untangling the other. `Language` is the only table the two share.
 
-## How Winnow ranks
+## How the Review Queue Ranks
 
 Seven checks run over a project. Six are deterministic and need no model:
 
@@ -201,7 +201,7 @@ The product thesis is that a draft adapted from a close relative can be checked 
 
 A related source usually helps, but not always. The Spanish text is a simplified translation (Español Sencillo), while the Portuguese draft is a revision of the literal Almeida, which tracks English more closely. The Cebuano gain is also flattered: both the Tagalog and Cebuano texts are Unlocked Literal Bibles made from the same English base. What matters is how closely the source text tracks the draft, not only how related the languages are. A related-source mode with lower thresholds was also tested on Malay and dropped: every setting that found more pushed false positives past 2.5%.
 
-## How Ford scores
+## How Donor Ranking Scores
 
 Donor suitability is a weighted blend of tree proximity, lexical similarity, script match, scripture availability, and geographic proximity, with two rules that override the arithmetic:
 
@@ -212,7 +212,7 @@ Lexical comparison maps orthography to broad articulatory sound classes before c
 
 Every ranking carries a `rationale` sentence and an `evidenceCount`. The number is meant to be argued with.
 
-A field team raises that evidence by uploading a wordlist CSV (`concept,form,ipa`) on a language's Ford page, or `POST /v1/languages/:iso/wordlist`. Rows with an unknown concept or an empty form are rejected with their row number, and the language's donor ranking is rebuilt.
+A field team raises that evidence by uploading a wordlist CSV (`concept,form,ipa`) on a language's page, or `POST /v1/languages/:iso/wordlist`. Rows with an unknown concept or an empty form are rejected with their row number, and the language's donor ranking is rebuilt.
 
 The elicitation plan is measured when `pnpm db:concept-index` has run: it reports `basis: 'corpus-index'`, the source translation, and how many verses each concept appears in. Without the index it falls back to `basis: 'frequency-approximation'` and says which of its numbers not to trust. The dataset behind Ford's shipped rankings is described in [docs/dataset.md](docs/dataset.md).
 
@@ -242,14 +242,14 @@ Verified:
 
 Not verified:
 
-- eBible import ran against the live corpus: English against Indonesian (15,826 shared verses, 1.8 s to import, 0.3 s to check, 167 flagged verses, 1.05%) and English against Tagalog (a full Bible). Start Project from Ford created a 30,966-verse Indonesian-source project.
+- eBible import ran against the live corpus: English against Indonesian (15,826 shared verses, 1.8 s to import, 0.3 s to check, 167 flagged verses, 1.05%) and English against Tagalog (a full Bible). Start Project from a language page created a 30,966-verse Indonesian-source project.
 - USFM import is tested with hand-written USFM and an 8,100-verse synthetic export (0.7 s to import, 49 ms to run checks). It has not been run on a real Paratext export, whose markup is richer.
 - The dashboard has no automated UI tests. It was checked by hand in a browser at desktop and phone widths, light and dark.
-- Ford has only ever been run against 14 seeded languages. Nothing establishes that its donor rankings agree with an expert's.
+- Donor ranking has only ever been run against 14 seeded languages. Nothing establishes that its donor rankings agree with an expert's.
 - The concept index matches English forms, not senses. "Way" in "by the way" counts as a road. No one has checked the 44 English form lists against a concordance.
 - There is no Paratext plugin and no Paratext notes export. The CSV export has been opened as text, not in Excel or LibreOffice.
 - No real field wordlist has been uploaded. The upload is tested with placeholder forms on synthetic languages.
-- No human reviewer has judged a Winnow queue. The verdict tooling and `humanPrecision` exist and are tested; the number has never been filled in by a consultant. The closest stand-in is `measure:revisions`, which asks whether the revisers of a published translation changed the verses Winnow flags. On Aruamu (2004 NT against the 2020 Bible) they did not, beyond chance: 7 of 73 findings sit on a verse-specific revision against 12.1% expected for verses of that length (0.79x), and 33 of 73 under the looser any-revision definition (1.05x). It is one language, the earlier text was already published and checked, and revisers fix things no check here looks at, so it does not show Winnow fails on rough drafts. It does show the verse-level checks do not find what a revision team found. The revision-swap check covers part of that gap (most revision edits were whole-text word swaps), but only once a team has revised some books, and its learned rate overstates the held-out one for the strongest swaps (93% learned, 57% held out, on 28 verses). It has been measured on one language with one book split, and no team has used Upload Revision. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
+- No human reviewer has judged a review queue. The verdict tooling and `humanPrecision` exist and are tested; the number has never been filled in by a consultant. The closest stand-in is `measure:revisions`, which asks whether the revisers of a published translation changed the verses Winnow flags. On Aruamu (2004 NT against the 2020 Bible) they did not, beyond chance: 7 of 73 findings sit on a verse-specific revision against 12.1% expected for verses of that length (0.79x), and 33 of 73 under the looser any-revision definition (1.05x). It is one language, the earlier text was already published and checked, and revisers fix things no check here looks at, so it does not show Winnow fails on rough drafts. It does show the verse-level checks do not find what a revision team found. The revision-swap check covers part of that gap (most revision edits were whole-text word swaps), but only once a team has revised some books, and its learned rate overstates the held-out one for the strongest swaps (93% learned, 57% held out, on 28 verses). It has been measured on one language with one book split, and no team has used Upload Revision. Precision here counts a finding on an injected verse as correct, which measures the engine against defects it was built to find, not against what a consultant would actually want to see first.
 
 ## Conventions
 

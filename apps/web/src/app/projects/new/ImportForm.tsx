@@ -83,7 +83,7 @@ export function ImportForm({ languages }: { languages: LanguageSummary[] | null 
     // A failed first run still opens the project: it exists, and the project
     // page shows the failed run with Run Checks one click away.
     await request(WINNOW, `/v1/projects/${imported.data.id}/runs`, { method: 'POST', body: {} });
-    router.push(`/winnow/${imported.data.id}`);
+    router.push(`/projects/${imported.data.id}`);
   }
 
   const busy = phase !== 'idle';

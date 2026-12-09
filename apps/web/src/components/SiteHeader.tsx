@@ -11,8 +11,8 @@ import { cx } from '@/lib/cx';
 import styles from './SiteHeader.module.css';
 
 const LINKS = [
-  { href: '/winnow', label: 'Winnow' },
-  { href: '/ford', label: 'Ford' },
+  { href: '/projects', label: 'Projects' },
+  { href: '/languages', label: 'Languages' },
 ] as const;
 
 const SOURCE_URL = 'https://github.com/wpf002/koine';

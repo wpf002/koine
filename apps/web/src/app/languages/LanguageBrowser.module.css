@@ -28,8 +28,10 @@
 }
 
 .filter select {
+  --select-pad-x: var(--s-3);
   padding: var(--s-2) var(--s-3);
-  background: var(--surface);
+  padding-right: calc(var(--select-pad-x) * 2 + var(--select-arrow) * 2);
+  background-color: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   font-size: var(--text-sm);

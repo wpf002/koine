@@ -51,7 +51,7 @@ export async function generateMetadata({
   return { title: `Donors for ${iso}` };
 }
 
-export default async function FordLanguagePage({ params }: { params: Promise<{ iso: string }> }) {
+export default async function LanguagePage({ params }: { params: Promise<{ iso: string }> }) {
   const { iso } = await params;
 
   const [languageResult, donorsResult, planResult] = await Promise.all([
@@ -67,7 +67,11 @@ export default async function FordLanguagePage({ params }: { params: Promise<{ i
       <>
         <SiteHeader />
         <PageShell>
-          <PageIntro eyebrow="Ford" title={iso} backTo={{ href: '/ford', label: 'Languages' }} />
+          <PageIntro
+            eyebrow="Target Language"
+            title={iso}
+            backTo={{ href: '/languages', label: 'Languages' }}
+          />
           <ServiceDown problem={languageResult.problem} />
         </PageShell>
       </>
@@ -83,9 +87,9 @@ export default async function FordLanguagePage({ params }: { params: Promise<{ i
       <SiteHeader />
       <PageShell>
         <PageIntro
-          eyebrow="Ford · Target Language"
+          eyebrow="Target Language"
           title={language.name}
-          backTo={{ href: '/ford', label: 'Languages' }}
+          backTo={{ href: '/languages', label: 'Languages' }}
           aside={<TargetSummary language={language} />}
         />
 

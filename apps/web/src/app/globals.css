@@ -93,7 +93,8 @@
 
   --shadow-sm: 0 1px 1px rgb(30 25 18 / 0.06), 0 2px 6px rgb(30 25 18 / 0.05);
   --shadow: 0 1px 2px rgb(30 25 18 / 0.08), 0 12px 32px -8px rgb(30 25 18 / 0.16);
-  --shadow-card: 0 1px 0 rgb(30 25 18 / 0.04), 0 1px 3px rgb(30 25 18 / 0.08),
+  --shadow-card:
+    0 1px 0 rgb(30 25 18 / 0.04), 0 1px 3px rgb(30 25 18 / 0.08),
     0 18px 40px -24px rgb(30 25 18 / 0.28);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -221,6 +222,28 @@ textarea {
 }
 
 button {
+  cursor: pointer;
+}
+
+/*
+ * The native select arrow sits flush against the border. This draws a
+ * chevron from two gradients so it follows the theme's ink colour. Each
+ * component sets --select-pad-x to its own horizontal padding, which insets
+ * the arrow by that much and reserves room so text never runs under it.
+ */
+select {
+  --select-pad-x: var(--s-3);
+  --select-arrow: 5px;
+  appearance: none;
+  padding-right: calc(var(--select-pad-x) * 2 + var(--select-arrow) * 2);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+    linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - var(--select-pad-x) - var(--select-arrow)) 50%,
+    calc(100% - var(--select-pad-x)) 50%;
+  background-size: var(--select-arrow) var(--select-arrow);
+  background-repeat: no-repeat;
   cursor: pointer;
 }
 
@@ -365,9 +388,15 @@ button {
 }
 
 @keyframes koine-pulse {
-  0% { transform: scale(1); }
-  40% { transform: scale(0.96); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .pulse {

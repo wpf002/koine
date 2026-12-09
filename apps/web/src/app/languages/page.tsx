@@ -1,9 +1,9 @@
 /**
- * Ford language list.
+ * Language list.
  *
  * Server component fetches; the browser only gets the search interaction.
  * `force-dynamic` keeps the list out of the build, which must succeed with
- * the Ford API stopped.
+ * the languages service stopped.
  */
 
 import type { Metadata } from 'next';
@@ -18,11 +18,11 @@ import { LanguageBrowser } from './LanguageBrowser';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Ford',
+  title: 'Languages',
   description: 'Which Bible to adapt from, and which words to collect first.',
 };
 
-export default async function FordLanguagesPage() {
+export default async function LanguagesPage() {
   const result = await request<unknown>(FORD, '/v1/languages');
   const languages = result.ok ? toList<LanguageSummary>(result.data) : [];
 
@@ -30,7 +30,7 @@ export default async function FordLanguagesPage() {
     <>
       <SiteHeader />
       <PageShell>
-        <PageIntro eyebrow="Ford" title="Languages" />
+        <PageIntro title="Languages" />
 
         {!result.ok ? (
           <ServiceDown problem={result.problem} />

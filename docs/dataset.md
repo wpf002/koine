@@ -53,7 +53,7 @@ One row per gap language.
 
 ## donor-rankings.csv
 
-Up to five donor Bibles per gap language, from Ford's `rankDonors`.
+Up to five donor Bibles per gap language, from `rankDonors` in `packages/ford-core`.
 
 | Column                                                    | Meaning                                     |
 | --------------------------------------------------------- | ------------------------------------------- |
@@ -64,7 +64,7 @@ Up to five donor Bibles per gap language, from Ford's `rankDonors`.
 | `donor_status`                                            | `FULL_BIBLE`, `NEW_TESTAMENT` or `PORTIONS` |
 | `score`                                                   | Overall suitability, 0 to 1                 |
 | `tree_proximity`                                          | Shared depth in the Glottolog tree, 0 to 1  |
-| `rationale`                                               | The same sentence Ford's API returns        |
+| `rationale`                                               | The same sentence the donor API returns     |
 
 Candidates are restricted to the target's top-level family. 5,386 gap languages have at least one in-family donor. 868 have none: isolates, unclassified languages, and families with no translation in the corpus.
 
@@ -72,4 +72,4 @@ Candidates are restricted to the target's top-level family. 5,386 gap languages 
 
 No public wordlist exists for most of these languages, so every score is computed with zero lexical evidence. `scoreDonor` multiplies a score by `0.6 + 0.4 × evidence`, and evidence is 0 here, so every score is capped at 0.6. The order of donors for one language is meaningful. The absolute number is not, and comparing scores across languages says nothing.
 
-For a language loaded into the database, uploading a wordlist on its Ford page lifts the cap as its shared concepts with each donor grow.
+For a language loaded into the database, uploading a wordlist on its language page lifts the cap as its shared concepts with each donor grow.

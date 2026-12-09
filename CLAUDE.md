@@ -4,10 +4,10 @@ Instructions for Claude Code working in this repo. Read `ROADMAP.md` for what to
 
 ## What this is
 
-Two products in one monorepo, for Bible translation into languages that have none.
+One product, Koine, for Bible translation into languages that have none. The UI never names its two halves; the code does, as `winnow-*` and `ford-*` packages.
 
-- **Winnow** reads a translation draft and ranks what a scarce human checker should read first. The product is the _ordering_, not the check list.
-- **Ford** runs before translation starts and ranks which existing Bible to adapt from, plus which words to collect from speakers first.
+- **Winnow** (`/projects` in the UI) reads a translation draft and ranks what a scarce human checker should read first. The product is the _ordering_, not the check list.
+- **Ford** (`/languages` in the UI) runs before translation starts and ranks which existing Bible to adapt from, plus which words to collect from speakers first.
 
 They share the `Language` table and nothing else. Keep it that way.
 

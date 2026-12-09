@@ -8,17 +8,13 @@ export default function NotFound() {
     <>
       <SiteHeader />
       <PageShell>
-        <PageIntro
-          eyebrow="404"
-          title="Page Not Found"
-          lede="The two products live at /winnow and /ford. Everything else is a project or language id, and this one did not resolve."
-        />
+        <PageIntro eyebrow="404" title="Page Not Found" />
         <div className={styles.actions}>
-          <Link href="/winnow" className={styles.button}>
-            Winnow projects
+          <Link href="/projects" className={styles.button}>
+            Projects
           </Link>
-          <Link href="/ford" className={styles.button}>
-            Ford languages
+          <Link href="/languages" className={styles.button}>
+            Languages
           </Link>
         </div>
       </PageShell>

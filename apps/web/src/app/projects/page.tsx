@@ -1,5 +1,5 @@
 /**
- * Winnow project list.
+ * Project list.
  *
  * `force-dynamic` is load-bearing: without it Next would fetch the project
  * list at build time, and the build must succeed with neither API running.
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   description: 'Translation drafts and their ranked review queues.',
 };
 
-export default async function WinnowProjectsPage() {
+export default async function ProjectsPage() {
   const result = await request<unknown>(WINNOW, '/v1/projects');
 
   return (
@@ -33,10 +33,9 @@ export default async function WinnowProjectsPage() {
       <SiteHeader />
       <PageShell>
         <PageIntro
-          eyebrow="Winnow"
           title="Projects"
           aside={
-            <Link href="/winnow/new" className="btn btn--primary">
+            <Link href="/projects/new" className="btn btn--primary">
               Import Project
             </Link>
           }
@@ -58,7 +57,7 @@ function ProjectList({ projects }: { projects: ProjectSummary[] }) {
         title="No Projects Yet"
         body="Import a source and draft exported from Paratext."
         action={
-          <Link href="/winnow/new" className="btn btn--primary">
+          <Link href="/projects/new" className="btn btn--primary">
             Import Project
           </Link>
         }
@@ -76,7 +75,7 @@ function ProjectList({ projects }: { projects: ProjectSummary[] }) {
             <div className={styles.head}>
               <div className={styles.identity}>
                 <h2 className={styles.name}>
-                  <Link href={`/winnow/${project.id}`} className={styles.nameLink}>
+                  <Link href={`/projects/${project.id}`} className={styles.nameLink}>
                     {project.name}
                   </Link>
                 </h2>

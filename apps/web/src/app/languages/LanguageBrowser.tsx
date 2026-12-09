@@ -106,7 +106,7 @@ export function LanguageBrowser({ languages }: { languages: LanguageSummary[] })
               {filtered.map((language) => (
                 <tr key={language.iso}>
                   <td className={styles.nameCell}>
-                    <Link href={`/ford/${language.iso}`}>{language.name}</Link>
+                    <Link href={`/languages/${language.iso}`}>{language.name}</Link>
                     {language.autonym && <span className={styles.autonym}>{language.autonym}</span>}
                   </td>
                   <td className={styles.iso}>{language.iso}</td>

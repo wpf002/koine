@@ -40,7 +40,7 @@ export function StartProjectButton({
       setError(result.problem.message);
       return;
     }
-    router.push(`/winnow/${result.data.id}`);
+    router.push(`/projects/${result.data.id}`);
   }
 
   return (

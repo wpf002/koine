@@ -27,11 +27,7 @@ export default async function ImportProjectPage() {
     <>
       <SiteHeader />
       <PageShell>
-        <PageIntro
-          backTo={{ href: '/winnow', label: 'Projects' }}
-          eyebrow="Winnow"
-          title="Import Project"
-        />
+        <PageIntro backTo={{ href: '/projects', label: 'Projects' }} title="Import Project" />
         <ImportForm languages={languages} />
       </PageShell>
     </>

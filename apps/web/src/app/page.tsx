@@ -62,14 +62,14 @@ export default function LandingPage() {
               Check the verses that need it <em>first</em>.
             </h1>
             <p className={styles.lede}>
-              Consultant time is the slowest step in a translation. Winnow ranks every verse in a
+              Consultant time is the slowest step in a translation. Koine ranks every verse in a
               draft by how likely it needs a fix. The consultant starts at the top.
             </p>
             <div className={styles.actions}>
-              <Link href="/winnow" className="btn btn--primary btn--lg">
+              <Link href="/projects" className="btn btn--primary btn--lg">
                 Open Review Queue
               </Link>
-              <Link href="/ford" className="btn btn--lg">
+              <Link href="/languages" className="btn btn--lg">
                 Rank Donors
               </Link>
             </div>
@@ -107,9 +107,9 @@ export default function LandingPage() {
         </section>
 
         <section className={styles.products}>
-          <Link href="/winnow" className={`${styles.product} ${styles.productFeatured}`}>
+          <Link href="/projects" className={`${styles.product} ${styles.productFeatured}`}>
             <span className={styles.productKind}>After Drafting</span>
-            <h2>Winnow</h2>
+            <h2>Check a Draft</h2>
             <p>Puts a draft in order for consultant check.</p>
             <ul>
               <li>Imports Paratext USFM</li>
@@ -118,9 +118,9 @@ export default function LandingPage() {
             </ul>
             <span className={styles.productGo}>Projects →</span>
           </Link>
-          <Link href="/ford" className={styles.product}>
+          <Link href="/languages" className={styles.product}>
             <span className={styles.productKind}>Before Drafting</span>
-            <h2>Ford</h2>
+            <h2>Plan a Translation</h2>
             <p>Picks the Bible to adapt from and the words to collect from speakers first.</p>
             <ul>
               <li>Ranks related languages that have Scripture</li>

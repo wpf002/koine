@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     template: '%s · Koine',
   },
   description:
-    'Tools for Bible translation teams. Winnow orders a draft for consultant check. Ford picks the Bible to adapt from.',
+    'Tools for Bible translation teams: order a draft for consultant check, and pick the Bible to adapt from.',
 };
 
 /*

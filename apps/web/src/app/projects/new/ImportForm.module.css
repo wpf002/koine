@@ -62,8 +62,13 @@
   padding: 0 var(--s-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  background: var(--surface-raised);
+  background-color: var(--surface-raised);
   width: 100%;
+}
+
+.field select {
+  --select-pad-x: var(--s-3);
+  padding-right: calc(var(--select-pad-x) * 2 + var(--select-arrow) * 2);
 }
 
 .field input::placeholder {
