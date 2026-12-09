@@ -105,7 +105,7 @@ export const termConsistencyCheck: Check = {
         score,
         message:
           misses.length === 1
-            ? `Source uses "${term.sourceLemma}" but the draft contains none of the approved renderings.`
+            ? `The source has "${term.sourceLemma}" here, but the draft has none of its approved renderings.`
             : `"${term.sourceLemma}" has none of its approved renderings in ${misses.length} of ${occurrences.length} verses.`,
         evidence: {
           sourceLemma: term.sourceLemma,
@@ -147,7 +147,7 @@ export const rejectedTermCheck: Check = {
             checkType: 'TERM_REJECTED',
             severity: 'HIGH',
             score: 0.95,
-            message: `Draft uses "${bad}", a rendering this project rejected for "${term.sourceLemma}".`,
+            message: `Draft uses "${bad}", which the team rejected for "${term.sourceLemma}".`,
             evidence: {
               sourceLemma: term.sourceLemma,
               rejectedRendering: bad,
@@ -471,7 +471,7 @@ export const untranslatedCheck: Check = {
         score,
         message: sameText
           ? 'Draft is identical to the source text.'
-          : 'Draft shares almost all tokens with the source text.',
+          : 'Draft shares almost every word with the source text.',
         evidence: {
           tokenOverlap: Number(overlap.toFixed(3)),
           identical: sameText,
@@ -516,7 +516,7 @@ export const encodingCheck: Check = {
         checkType: 'ENCODING',
         severity: severityFromScore(score),
         score,
-        message: `Character-level problem in the draft: ${issues.map((i) => i.kind).join(', ')}.`,
+        message: 'Broken or unexpected characters in the draft.',
         evidence: { issues },
       });
     }
@@ -580,7 +580,7 @@ export const parallelPassageCheck: Check = {
           checkType: 'PARALLEL_PASSAGE_MISMATCH',
           severity: severityFromScore(score),
           score,
-          message: `Source repeats itself at ${otherRef} (${pair.label}) but the drafts diverge.`,
+          message: `The source repeats this at ${otherRef} (${pair.label}), but the two drafts don't match.`,
           evidence: {
             pairedRef: otherRef,
             pairKind: pair.kind,
@@ -633,7 +633,7 @@ export const semanticDriftCheck: Check = {
         checkType: 'SEMANTIC_DRIFT',
         severity: severityFromScore(score),
         score,
-        message: 'Back-translation diverges in meaning from the source.',
+        message: 'The back-translation says something different from the source.',
         evidence: {
           similarity: Number(similarity.toFixed(3)),
           backTranslation: verse.backTrans,
@@ -702,7 +702,7 @@ export const revisionSwapCheck: Check = {
         checkType: 'REVISION_SWAP',
         severity: severityFromScore(score),
         score,
-        message: `Revised verses changed "${swap.from}" to "${swap.to}" in ${Math.round(swap.rate * 100)}% of cases; ${pending.length} unrevised ${pending.length === 1 ? 'verse still has' : 'verses still have'} it.`,
+        message: `The team changed "${swap.from}" to "${swap.to}" in ${Math.round(swap.rate * 100)}% of revised verses. ${pending.length} unrevised ${pending.length === 1 ? 'verse still uses' : 'verses still use'} it.`,
         evidence: {
           from: swap.from,
           to: swap.to,

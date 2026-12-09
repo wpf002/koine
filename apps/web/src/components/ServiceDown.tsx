@@ -25,13 +25,13 @@ function title(problem: ServiceProblem): string {
 function guidance(problem: ServiceProblem): string {
   switch (problem.kind) {
     case 'unreachable':
-      return 'Nothing is listening at that address. Start the service and reload this page — no data was lost, and nothing else on the dashboard is affected.';
+      return 'Nothing answered at that address. Start the service and reload. No data was lost.';
     case 'http':
       return problem.status === 404
-        ? 'The service is running but does not have this record. It may not have been seeded yet.'
-        : 'The service is running but could not complete this request. Its logs will have the detail.';
+        ? 'The service is running but has no such record. Run the seed if this is a new database.'
+        : 'The service is running but the request failed. Check its logs.';
     case 'malformed':
-      return 'The service answered successfully but the body was not JSON this dashboard could read. This usually means a version mismatch between the API and the dashboard.';
+      return 'The service sent a response this page can’t read. The API and web app are probably on different versions.';
   }
 }
 

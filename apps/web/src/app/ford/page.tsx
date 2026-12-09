@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Ford',
-  description: 'Donor-language ranking and elicitation planning for low-resource translation.',
+  description: 'Which Bible to adapt from, and which words to collect first.',
 };
 
 export default async function FordLanguagesPage() {
@@ -30,19 +30,12 @@ export default async function FordLanguagesPage() {
     <>
       <SiteHeader />
       <PageShell>
-        <PageIntro
-          eyebrow="Ford"
-          title="Languages"
-          lede="Donor Bibles and first words to collect, per language."
-        />
+        <PageIntro eyebrow="Ford" title="Languages" />
 
         {!result.ok ? (
           <ServiceDown problem={result.problem} />
         ) : languages.length === 0 ? (
-          <EmptyState
-            title="No languages loaded"
-            body="Seed the demo language set to see the ranking work: pnpm db:seed from the repository root."
-          />
+          <EmptyState title="No Languages" body="Run pnpm db:seed from the repository root." />
         ) : (
           <LanguageBrowser languages={languages} />
         )}

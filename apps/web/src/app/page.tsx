@@ -44,10 +44,10 @@ const DEMO_QUEUE: { ref: string; check: CheckType; message: string; score: numbe
 const DEMO_WEIGHTS = [0.98, 0.95, 0.8743, 0.8581, 0.85, 0.8149, 0.7625, 0.7625, 0.6795];
 
 const FIGURES = [
-  { value: '0.9–1.4%', label: 'False Positives', note: 'On four published Bibles' },
-  { value: '91%', label: 'Recall', note: '220 injected defects' },
-  { value: '100%', label: 'Precision at 100', note: 'Top of a 31k-verse queue' },
-  { value: '<1s', label: 'Per Bible', note: 'No GPU, no network' },
+  { value: '0.9–1.4%', label: 'Wrongly Flagged', note: 'Verses in four published Bibles' },
+  { value: '91%', label: 'Errors Caught', note: '220 planted errors' },
+  { value: '100%', label: 'Top 100 Correct', note: 'Of a 31,000-verse queue' },
+  { value: '<1s', label: 'Per Bible', note: 'Runs on a laptop, offline' },
 ];
 
 export default function LandingPage() {
@@ -57,13 +57,13 @@ export default function LandingPage() {
       <main id="main" className={styles.page}>
         <section className={styles.hero}>
           <div className={styles.heroText}>
-            <p className={styles.eyebrow}>Bible Translation Checking</p>
+            <p className={styles.eyebrow}>For Bible Translation Teams</p>
             <h1 className={styles.headline}>
-              Read the worst verses <em>first</em>.
+              Check the verses that need it <em>first</em>.
             </h1>
             <p className={styles.lede}>
-              Drafts wait years for a consultant. Winnow ranks every verse by how likely it is
-              wrong, so a checker with ten hours spends them on the ten hours that matter.
+              Consultant time is the slowest step in a translation. Winnow ranks every verse in a
+              draft by how likely it needs a fix. The consultant starts at the top.
             </p>
             <div className={styles.actions}>
               <Link href="/winnow" className="btn btn--primary btn--lg">
@@ -110,22 +110,22 @@ export default function LandingPage() {
           <Link href="/winnow" className={`${styles.product} ${styles.productFeatured}`}>
             <span className={styles.productKind}>After Drafting</span>
             <h2>Winnow</h2>
-            <p>Ranks findings from seven checks into one queue with a stop line.</p>
+            <p>Puts a draft in order for consultant check.</p>
             <ul>
-              <li>Paratext USFM import</li>
-              <li>Evidence on every finding</li>
-              <li>Keyboard review: j, k, a, d</li>
+              <li>Imports Paratext USFM</li>
+              <li>Shows why each verse was flagged</li>
+              <li>Spreads a revision&rsquo;s word changes to unrevised books</li>
             </ul>
             <span className={styles.productGo}>Projects →</span>
           </Link>
           <Link href="/ford" className={styles.product}>
             <span className={styles.productKind}>Before Drafting</span>
             <h2>Ford</h2>
-            <p>Ranks which existing Bible to adapt from, and which words to collect first.</p>
+            <p>Picks the Bible to adapt from and the words to collect from speakers first.</p>
             <ul>
-              <li>Five scored components, shown apart</li>
-              <li>Confidence shrinks on thin evidence</li>
-              <li>Elicitation plan by corpus coverage</li>
+              <li>Ranks related languages that have Scripture</li>
+              <li>Marks scores with little evidence behind them</li>
+              <li>Orders words by how much Scripture they cover</li>
             </ul>
             <span className={styles.productGo}>Languages →</span>
           </Link>
@@ -133,8 +133,9 @@ export default function LandingPage() {
 
         <footer className={styles.footnote}>
           <p>
-            Figures from the eBible corpus with English as source; Swahili, Tagalog and Spanish held
-            out. The demo is a constructed register with nine planted defects, not scripture.
+            Measured on published Bibles from the eBible corpus, with English as the source.
+            Swahili, Tagalog and Spanish were kept out of tuning. The demo draft is made up and has
+            nine planted errors.
           </p>
         </footer>
       </main>

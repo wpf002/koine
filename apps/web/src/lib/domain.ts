@@ -19,53 +19,49 @@ export interface CheckMeta {
 
 export const CHECK_META: Record<CheckType, CheckMeta> = {
   TERM_INCONSISTENCY: {
-    label: 'Key term consistency',
+    label: 'Key Term',
     short: 'Term',
-    blurb:
-      'The source uses a key term here, but the draft contains none of the renderings this project approved.',
+    blurb: 'The source has a key term here. The draft has none of the team’s approved renderings.',
   },
   TERM_REJECTED: {
-    label: 'Rejected rendering',
+    label: 'Rejected Rendering',
     short: 'Rejected',
-    blurb: 'The draft uses a rendering the team explicitly ruled out for this term.',
+    blurb: 'The draft uses a rendering the team rejected for this term.',
   },
   PARALLEL_PASSAGE_MISMATCH: {
-    label: 'Parallel passage divergence',
+    label: 'Parallel Passage',
     short: 'Parallel',
-    blurb:
-      'The source says nearly the same thing in two places, but the two drafts have drifted apart.',
+    blurb: 'The source says almost the same thing in another passage. The two drafts don’t match.',
   },
   STRUCTURAL_OMISSION: {
-    label: 'Possible omission',
+    label: 'Possible Omission',
     short: 'Omission',
-    blurb:
-      'The draft is much shorter, relative to its source, than this project’s own typical ratio.',
+    blurb: 'The draft is much shorter than its source, compared with the rest of this project.',
   },
   STRUCTURAL_ADDITION: {
-    label: 'Possible addition',
+    label: 'Possible Addition',
     short: 'Addition',
-    blurb:
-      'The draft is much longer, relative to its source, than this project’s own typical ratio.',
+    blurb: 'The draft is much longer than its source, compared with the rest of this project.',
   },
   UNTRANSLATED: {
-    label: 'Untranslated draft',
+    label: 'Untranslated',
     short: 'Untranslated',
-    blurb: 'The draft still appears to be the source text.',
+    blurb: 'The draft is still the source text.',
   },
   ENCODING: {
-    label: 'Character encoding',
+    label: 'Encoding',
     short: 'Encoding',
-    blurb: 'The draft contains corrupt or unexpected characters.',
+    blurb: 'The draft has broken or unexpected characters.',
   },
   SEMANTIC_DRIFT: {
-    label: 'Semantic drift',
+    label: 'Meaning Change',
     short: 'Drift',
-    blurb: 'The back-translation diverges in meaning from the source.',
+    blurb: 'The back-translation says something different from the source.',
   },
   REVISION_SWAP: {
-    label: 'Revision swap',
+    label: 'Revision Swap',
     short: 'Swap',
-    blurb: 'Revised verses replaced this word, and these unrevised verses still use it.',
+    blurb: 'The team changed this word in revised books. These unrevised verses still use it.',
   },
 };
 
@@ -83,7 +79,7 @@ export const STATUS_LABEL: Record<FindingStatus, string> = {
 };
 
 export const SCRIPTURE_LABEL: Record<ScriptureStatus, string> = {
-  NONE: 'No scripture',
+  NONE: 'No Scripture',
   PORTIONS: 'Portions',
   NEW_TESTAMENT: 'New Testament',
   FULL_BIBLE: 'Full Bible',
@@ -254,9 +250,10 @@ export function evIssueKinds(evidence: Record<string, unknown>, key: string): st
 }
 
 const ENCODING_KIND_LABEL: Record<string, string> = {
-  'replacement-character': 'U+FFFD replacement character — text was decoded with the wrong codec',
+  'replacement-character':
+    'Replacement character (U+FFFD). The file was read with the wrong encoding.',
   'control-character': 'Control character in running text',
-  'byte-order-mark': 'Byte-order mark embedded mid-string',
+  'byte-order-mark': 'Byte-order mark inside the text',
   'mixed-script': 'Mixed scripts within one word',
 };
 

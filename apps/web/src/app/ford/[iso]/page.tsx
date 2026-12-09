@@ -211,7 +211,10 @@ function DonorList({
 }) {
   if (donors.length === 0) {
     return (
-      <EmptyState title="No Ranking Yet" body="Nothing has been computed for this language." />
+      <EmptyState
+        title="No Ranking Yet"
+        body="No related language with Scripture is ranked for this one."
+      />
     );
   }
 
@@ -386,10 +389,7 @@ function ElicitationPlan({ plan }: { plan: ElicitationResponse }) {
 
   if (items.length === 0) {
     return (
-      <EmptyState
-        title="No Plan Available"
-        body="No concept occurrences loaded for this source text."
-      />
+      <EmptyState title="No Plan Available" body="No concepts are loaded for this source text." />
     );
   }
 
@@ -478,7 +478,7 @@ function PlanRow({ item, measured }: { item: MeasuredElicitationItem; measured: 
         {item.keyTerm && (
           <span
             className={styles.keyTerm}
-            title="Theologically load-bearing; elicited early regardless of frequency"
+            title="Collected early because the translation depends on it"
           >
             Key Term
           </span>

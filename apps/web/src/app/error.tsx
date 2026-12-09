@@ -30,15 +30,12 @@ export default function ErrorBoundary({
     <main id="main" className={styles.wrap}>
       <div className={styles.panel}>
         <div className={styles.rule} />
-        <h1 className={styles.title}>Something in the dashboard broke</h1>
-        <p className={styles.body}>
-          This is a fault in the web app itself, not in the Winnow or Ford services — API failures
-          are handled in-page and never reach here.
-        </p>
+        <h1 className={styles.title}>This Page Broke</h1>
+        <p className={styles.body}>The web app hit an error. Your data is safe.</p>
         {error.digest && <p className={styles.digest}>Digest: {error.digest}</p>}
         <div className={styles.actions}>
           <button type="button" className={styles.button} onClick={reset}>
-            Try again
+            Try Again
           </button>
           <Link href="/" className={styles.button}>
             Back to the start

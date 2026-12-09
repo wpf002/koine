@@ -38,7 +38,7 @@ export const dynamic = 'force-dynamic';
 const INITIAL_PAGE_SIZE = 200;
 
 export const metadata: Metadata = {
-  title: 'Review queue',
+  title: 'Review Queue',
 };
 
 export default async function ReviewQueuePage({
@@ -80,7 +80,7 @@ export default async function ReviewQueuePage({
           // state that was seeded from the previous run's queue.
           key={statsResult.ok ? (statsResult.data.runId ?? 'none') : 'unknown'}
           projectId={projectId}
-          projectName={project?.name ?? 'Review queue'}
+          projectName={project?.name ?? 'Review Queue'}
           sourceLabel={project?.sourceLabel ?? 'Source text'}
           targetLang={project?.targetLang ?? null}
           draftedCount={project?.draftedCount ?? null}

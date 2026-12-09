@@ -81,10 +81,7 @@ export function LanguageBrowser({ languages }: { languages: LanguageSummary[] })
 
       {filtered.length === 0 ? (
         <div className={styles.empty}>
-          <EmptyState
-            title="No languages match"
-            body="Try a shorter search term, or clear the scripture filter."
-          />
+          <EmptyState title="No Matches" body="Shorten the search or clear the Scripture filter." />
         </div>
       ) : (
         <div className={styles.tableWrap}>
@@ -113,9 +110,7 @@ export function LanguageBrowser({ languages }: { languages: LanguageSummary[] })
                     {language.autonym && <span className={styles.autonym}>{language.autonym}</span>}
                   </td>
                   <td className={styles.iso}>{language.iso}</td>
-                  <td className={cx(styles.family, styles.hideNarrow)}>
-                    {language.family ?? '—'}
-                  </td>
+                  <td className={cx(styles.family, styles.hideNarrow)}>{language.family ?? '—'}</td>
                   <td className={cx(styles.place, styles.hideNarrow)}>
                     {language.country ?? language.region ?? '—'}
                   </td>

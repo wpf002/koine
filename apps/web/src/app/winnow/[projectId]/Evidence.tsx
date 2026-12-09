@@ -44,7 +44,7 @@ export function Evidence({ finding }: { finding: QueueFinding }) {
       <Body finding={finding} />
 
       <details className={styles.raw}>
-        <summary>Raw evidence</summary>
+        <summary>Raw Evidence</summary>
         <pre>{JSON.stringify(finding.evidence, null, 2)}</pre>
       </details>
     </section>
@@ -141,7 +141,7 @@ function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
     <>
       <dl className={styles.facts}>
         <div className={styles.fact}>
-          <dt>Source term</dt>
+          <dt>Source Term</dt>
           <dd>{lemma ?? '—'}</dd>
         </div>
         <div className={styles.fact}>
@@ -169,7 +169,7 @@ function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
       )}
 
       <div className={styles.group}>
-        <span className={styles.groupLabel}>Approved renderings</span>
+        <span className={styles.groupLabel}>Approved Renderings</span>
         {approved.length > 0 ? (
           <div className={styles.chips}>
             {approved.map((rendering) => (
@@ -185,7 +185,7 @@ function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
 
       {consistency !== null && (
         <div className={styles.group}>
-          <span className={styles.groupLabel}>Consistency across this project</span>
+          <span className={styles.groupLabel}>Consistency</span>
           <div className={styles.meter}>
             <div
               className={cx(
@@ -206,9 +206,9 @@ function TermConsistency({ evidence }: { evidence: Record<string, unknown> }) {
             an approved form.{' '}
             {consistency >= 0.8
               ? missCount > 1
-                ? 'The term is otherwise stable, so these verses stand out. Decide once whether they need the approved form or the list needs another rendering.'
-                : 'The term is otherwise stable, so this verse stands out.'
-              : 'The term is unstable across the project — the term list itself may need revisiting before this draft does.'}
+                ? 'Decide once: these verses need the approved form, or the term list needs another rendering.'
+                : 'The rest of the draft uses the approved form.'
+              : 'The draft uses many renderings for this term. Check the term list first.'}
           </p>
         </div>
       )}
@@ -225,7 +225,7 @@ function TermRejected({ evidence }: { evidence: Record<string, unknown> }) {
     <>
       <div className={styles.group}>
         <span className={styles.groupLabel}>
-          Rejected rendering found in the draft{lemma ? ` for “${lemma}”` : ''}
+          Rejected Rendering{lemma ? ` for “${lemma}”` : ''}
         </span>
         <div className={styles.chips}>
           <span className={cx(styles.chip, styles.chipRejected)}>{rejected ?? 'unknown'}</span>
@@ -233,7 +233,7 @@ function TermRejected({ evidence }: { evidence: Record<string, unknown> }) {
       </div>
 
       <div className={styles.group}>
-        <span className={styles.groupLabel}>Use instead</span>
+        <span className={styles.groupLabel}>Use Instead</span>
         {approved.length > 0 ? (
           <div className={styles.chips}>
             {approved.map((rendering) => (
@@ -289,15 +289,14 @@ function ParallelPassage({ finding }: { finding: QueueFinding }) {
       </div>
 
       <div className={styles.group} style={{ marginTop: 'var(--s-5)' }}>
-        <span className={styles.groupLabel}>Token overlap</span>
+        <span className={styles.groupLabel}>Word Overlap</span>
         <Meter label="In the source" value={sourceOverlap} positive />
         <Meter label="In the drafts" value={draftOverlap} />
         <p className={styles.note}>
           {/* The check only fires when the source genuinely repeats itself, so
               the gap between these two bars *is* the finding. */}
-          The source repeats itself here, but the two drafts share much less. Divergence is not
-          automatically wrong — but it needs a reason, and spotting it takes no knowledge of the
-          target language.
+          The source repeats itself here. The two drafts share far fewer words. A difference can be
+          right, but it needs a reason.
         </p>
       </div>
     </>
@@ -354,11 +353,11 @@ function Structural({
     <>
       <dl className={styles.facts}>
         <div className={styles.fact}>
-          <dt>Source tokens</dt>
+          <dt>Source Words</dt>
           <dd>{sourceTokens === null ? '—' : integer(sourceTokens)}</dd>
         </div>
         <div className={cx(styles.fact, styles.factAlert)}>
-          <dt>Draft tokens</dt>
+          <dt>Draft Words</dt>
           <dd>{draftTokens === null ? '—' : integer(draftTokens)}</dd>
         </div>
         <div className={styles.fact}>
@@ -366,13 +365,13 @@ function Structural({
           <dd>{ratio === null ? '—' : ratio.toFixed(2)}</dd>
         </div>
         <div className={styles.fact}>
-          <dt>Robust z</dt>
+          <dt>Robust Z</dt>
           <dd>{z === null ? '—' : z.toFixed(2)}</dd>
         </div>
       </dl>
 
       <div className={styles.group}>
-        <span className={styles.groupLabel}>This verse against the project&rsquo;s own median</span>
+        <span className={styles.groupLabel}>Against This Project&rsquo;s Median</span>
         <div className={styles.scale}>
           {median !== null && (
             <div className={styles.scaleMedian} style={{ left: '50%' }}>
@@ -392,11 +391,9 @@ function Structural({
         <p className={styles.note}>
           {/* Explaining the statistic matters: a consultant who does not trust
               the threshold will ignore the whole check type. */}
-          The threshold is set from this project&rsquo;s own median and median absolute deviation,
-          not a fixed number of words — absolute length means nothing across languages. Median and
-          MAD are used rather than mean and standard deviation because genealogies and repeated
-          formulae are genuine outliers that would otherwise widen the threshold until real{' '}
-          {kind === 'STRUCTURAL_OMISSION' ? 'omissions' : 'additions'} hid inside it.
+          The threshold comes from this project&rsquo;s own length ratio, since word counts differ
+          between languages. It uses the median, so genealogies and other long lists don&rsquo;t
+          hide real {kind === 'STRUCTURAL_OMISSION' ? 'omissions' : 'additions'}.
         </p>
       </div>
     </>
@@ -416,25 +413,24 @@ function Untranslated({ evidence }: { evidence: Record<string, unknown> }) {
     <>
       <dl className={styles.facts}>
         <div className={cx(styles.fact, styles.factAlert)}>
-          <dt>Token overlap with source</dt>
+          <dt>Source Overlap</dt>
           <dd>{overlap === null ? '—' : percent(overlap, 1)}</dd>
         </div>
         <div className={styles.fact}>
-          <dt>Byte-identical</dt>
+          <dt>Identical</dt>
           <dd>{identical === null ? '—' : identical ? 'yes' : 'no'}</dd>
         </div>
       </dl>
 
       {sample && (
         <div className={styles.group}>
-          <span className={styles.groupLabel}>Draft, first 120 characters</span>
+          <span className={styles.groupLabel}>Draft Start</span>
           <code className={styles.sample}>{sample}</code>
         </div>
       )}
 
       <p className={styles.note}>
-        This is usually a copy-paste during setup, a placeholder that survived review, or an import
-        that filled the draft column from the wrong file.
+        Usually the source was pasted in as a placeholder, or the import read the wrong file.
       </p>
     </>
   );
@@ -449,7 +445,7 @@ function Encoding({ evidence }: { evidence: Record<string, unknown> }) {
 
   return (
     <div className={styles.group}>
-      <span className={styles.groupLabel}>Problems found in the draft text</span>
+      <span className={styles.groupLabel}>Problems</span>
       <ul className={styles.issues}>
         {kinds.map((kind, index) => (
           <li key={`${kind}-${index}`} className={styles.issue}>
@@ -469,18 +465,17 @@ function SemanticDrift({ evidence }: { evidence: Record<string, unknown> }) {
   return (
     <>
       <div className={styles.group}>
-        <span className={styles.groupLabel}>Source-to-back-translation similarity</span>
+        <span className={styles.groupLabel}>Back-Translation Match</span>
         <Meter label="Similarity" value={similarity} />
         <p className={styles.note}>
-          Scored by the ML service against the back-translation, not the draft itself. Anything
-          under 0.60 is surfaced; the check produces nothing at all when the service is unavailable,
-          rather than guessing.
+          Compares the back-translation with the source. Verses under 0.60 are flagged. With the ML
+          service off, this check flags nothing.
         </p>
       </div>
 
       {backTranslation && (
         <div className={styles.group}>
-          <span className={styles.groupLabel}>Back-translation used</span>
+          <span className={styles.groupLabel}>Back-Translation</span>
           <p className={styles.pairText}>{backTranslation}</p>
         </div>
       )}

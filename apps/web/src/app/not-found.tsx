@@ -10,7 +10,7 @@ export default function NotFound() {
       <PageShell>
         <PageIntro
           eyebrow="404"
-          title="No such page"
+          title="Page Not Found"
           lede="The two products live at /winnow and /ford. Everything else is a project or language id, and this one did not resolve."
         />
         <div className={styles.actions}>

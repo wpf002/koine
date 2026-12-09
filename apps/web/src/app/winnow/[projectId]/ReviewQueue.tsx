@@ -552,7 +552,7 @@ export function ReviewQueue(props: ReviewQueueProps) {
         </label>
 
         <label className={styles.field}>
-          Min score
+          Min Score
           <input
             type="range"
             min={0}
@@ -671,8 +671,8 @@ export function ReviewQueue(props: ReviewQueueProps) {
             <div className={styles.emptyWrap}>
               <EmptyState
                 compact
-                title="Nothing selected"
-                body="Choose a finding from the list, or press j to start at the top."
+                title="Nothing Selected"
+                body="Pick a finding, or press j to start at the top."
               />
             </div>
           )}
