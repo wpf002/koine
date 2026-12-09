@@ -155,9 +155,15 @@
 
 .products {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-5);
   margin-top: var(--s-8);
+  padding: 0;
+  list-style: none;
+}
+
+.products > li {
+  display: grid;
 }
 
 .product {
@@ -191,27 +197,6 @@
   max-width: 40ch;
 }
 
-.product ul {
-  list-style: none;
-  padding: var(--s-3) 0 0;
-  margin-top: var(--s-2);
-  border-top: 1px solid var(--line);
-  display: grid;
-  gap: var(--s-2);
-  font-size: var(--text-sm);
-}
-
-.product li::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: var(--s-3);
-  border-radius: 50%;
-  background: var(--accent);
-  vertical-align: middle;
-}
-
 .productKind {
   font-size: var(--text-xs);
   font-weight: 700;
@@ -220,7 +205,7 @@
   color: var(--ink-faint);
 }
 
-/* Winnow is the product a reviewer opens daily; it gets the ink ground. */
+/* The review queue is the step a team returns to daily; it gets the ink ground. */
 .productFeatured,
 .productFeatured:hover {
   background: var(--band);
@@ -230,14 +215,6 @@
 
 .productFeatured p {
   color: var(--on-band-muted);
-}
-
-.productFeatured ul {
-  border-top-color: var(--band-raised);
-}
-
-.productFeatured li::before {
-  background: var(--on-band-accent);
 }
 
 .productFeatured .productKind {

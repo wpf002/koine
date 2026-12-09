@@ -43,6 +43,30 @@ const DEMO_QUEUE: { ref: string; check: CheckType; message: string; score: numbe
 
 const DEMO_WEIGHTS = [0.98, 0.95, 0.8743, 0.8581, 0.85, 0.8149, 0.7625, 0.7625, 0.6795];
 
+const STEPS = [
+  {
+    href: '/languages',
+    title: 'Pick a Bible to Adapt From',
+    body: 'Find your language and start a project from the closest related Bible.',
+    go: 'Languages',
+    featured: false,
+  },
+  {
+    href: '/projects/new',
+    title: 'Bring In Your Draft',
+    body: 'Drop in the source and draft as Paratext USFM exports.',
+    go: 'Import Project',
+    featured: false,
+  },
+  {
+    href: '/projects',
+    title: 'Check From the Top',
+    body: 'Run the checks, read the first finding, mark it, and move to the next.',
+    go: 'Projects',
+    featured: true,
+  },
+] as const;
+
 const FIGURES = [
   { value: '0.9–1.4%', label: 'Wrongly Flagged', note: 'Verses in four published Bibles' },
   { value: '91%', label: 'Errors Caught', note: '220 planted errors' },
@@ -70,7 +94,7 @@ export default function LandingPage() {
                 Open Review Queue
               </Link>
               <Link href="/languages" className="btn btn--lg">
-                Rank Donors
+                Pick a Source Bible
               </Link>
             </div>
           </div>
@@ -106,30 +130,21 @@ export default function LandingPage() {
           ))}
         </section>
 
-        <section className={styles.products}>
-          <Link href="/projects" className={`${styles.product} ${styles.productFeatured}`}>
-            <span className={styles.productKind}>After Drafting</span>
-            <h2>Check a Draft</h2>
-            <p>Puts a draft in order for consultant check.</p>
-            <ul>
-              <li>Imports Paratext USFM</li>
-              <li>Shows why each verse was flagged</li>
-              <li>Spreads a revision&rsquo;s word changes to unrevised books</li>
-            </ul>
-            <span className={styles.productGo}>Projects →</span>
-          </Link>
-          <Link href="/languages" className={styles.product}>
-            <span className={styles.productKind}>Before Drafting</span>
-            <h2>Plan a Translation</h2>
-            <p>Picks the Bible to adapt from and the words to collect from speakers first.</p>
-            <ul>
-              <li>Ranks related languages that have Scripture</li>
-              <li>Marks scores with little evidence behind them</li>
-              <li>Orders words by how much Scripture they cover</li>
-            </ul>
-            <span className={styles.productGo}>Languages →</span>
-          </Link>
-        </section>
+        <ol className={styles.products} aria-label="Where to Start">
+          {STEPS.map((step, index) => (
+            <li key={step.href}>
+              <Link
+                href={step.href}
+                className={`${styles.product} ${step.featured ? styles.productFeatured : ''}`}
+              >
+                <span className={styles.productKind}>Step {index + 1}</span>
+                <h2>{step.title}</h2>
+                <p>{step.body}</p>
+                <span className={styles.productGo}>{step.go} →</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
 
         <footer className={styles.footnote}>
           <p>
