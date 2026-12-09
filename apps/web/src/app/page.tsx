@@ -44,9 +44,9 @@ const DEMO_QUEUE: { ref: string; check: CheckType; message: string; score: numbe
 const DEMO_WEIGHTS = [0.98, 0.95, 0.8743, 0.8581, 0.85, 0.8149, 0.7625, 0.7625, 0.6795];
 
 const FOOTNOTES = [
-  'Measured on published Bibles from the eBible corpus, with English as the source.',
-  'Swahili, Tagalog and Spanish were kept out of tuning.',
-  'The demo draft is made up and has nine planted errors.',
+  'Measured on published eBible translations against English',
+  'Swahili, Tagalog and Spanish held out of tuning',
+  'Demo draft is made up, with nine planted errors',
 ] as const;
 
 const STEPS = [
